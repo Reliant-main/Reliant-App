@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = v => v == null || v === "" ? "—" : "$" + Number(v).toFixed(2);
 const APP = { TT: "TikTok", WN: "Whatnot", EB: "eBay" };
-const POLL_MS = 3000, QUIET_S = 90, CHECKIN_LATE_S = 75, PAY_WINDOW_S = 300, ALERT_KEEP_MS = 30 * 60 * 1000;
+const POLL_MS = 3000, QUIET_S = 90, WAITING_S = 30 * 60, CHECKIN_LATE_S = 75, PAY_WINDOW_S = 300, ALERT_KEEP_MS = 30 * 60 * 1000;
 
 let plat = "TT", soundOn = false, data = null, buyerView = null, dismissed = {}, failedSeen = null, readerWasBad = false, busy = false;
 
@@ -50,14 +50,17 @@ function drawStatus() {
   if (!data) { box.className = "status"; box.textContent = "Connecting…"; return; }
   const app = APP[plat], show = data.show, sales = data.sales || [];
   const live = sales.filter(s => !payState(s).failed);
-  const showLine = show ? `${app} show started ${timeOf(show.started)} · ${data.buyers} buyers · ${live.length} sales` : `No ${app} show in the last 8 hours`;
+  const showLine = show ? `${app} show started ${timeOf(show.started)} · ${data.buyers} buyers · ${live.length} sales`
+    : data.waiting_new ? `New ${app} show · the first sale gets buyer #1` : `No ${app} show in the last 8 hours`;
   let cls = "ok", head;
   if (data.source === "page") {
     const r = data.reader;
     const hb = r ? since(r.updated_at) : null, heard = r && r.feed_seen_at ? since(r.feed_seen_at) : null;
+    // Red only for real failures (live page not found, sales stopped mid-show). Waiting for the first sale is yellow.
     if (!r || hb > 30 * 60) { cls = show ? "warn" : ""; head = `${app} page reader isn't running`; }
-    else if (hb > CHECKIN_LATE_S) { cls = "bad"; head = `${app} page reader stopped checking in ${ago(hb)} ago`; }
-    else if (heard == null || heard > QUIET_S) { cls = "bad"; head = heard == null ? `Can't hear ${app}'s sales list` : `Haven't heard ${app}'s sales list for ${ago(heard)}`; }
+    else if (hb > CHECKIN_LATE_S) { cls = "bad"; head = `Can't find the ${app} live page (last seen ${ago(hb)} ago)`; }
+    else if (heard == null || heard > WAITING_S) { cls = "warn"; head = `Waiting for sales information from the ${app} page`; }
+    else if (heard > QUIET_S) { cls = "bad"; head = `Stopped reading sales from the ${app} page ${ago(heard)} ago`; }
     else if (r.feed_missing > 0) { cls = "warn"; head = `${r.feed_missing} sale${r.feed_missing === 1 ? "" : "s"} still on the way (resending)`; }
     else if (r.page_visible === false) { cls = "warn"; head = `The ${app} tab is hidden, so Chrome may slow it down`; }
     else head = `Hearing ${app} (${ago(heard)} ago)`;
@@ -202,6 +205,7 @@ $("newShow").onclick = async () => {
   const tabs = await chrome.tabs.query({ url: plat === "TT" ? "https://*.tiktok.com/*" : plat === "WN" ? "https://*.whatnot.com/*" : "https://*.ebay.com/*" });
   let done = false;
   for (const t of tabs) { const r = await chrome.tabs.sendMessage(t.id, { type: "newShow", platform: plat }).catch(() => null); if (r && r.ok) done = true; }
+  if (done) { data = { ...(data || {}), show: null, sales: [], buyers: 0, waiting_new: true }; buyerView = null; failedSeen = null; drawAll(); poll(); }
   alert(done ? "New show started. The next sale gets buyer #1." : `Open the ${APP[plat]} live page first, then try again.`);
 };
 chrome.storage.onChanged.addListener(ch => { if (ch.mode) drawMode(); });

@@ -1017,7 +1017,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   // ---------------------------------------------------------------- page reader watch
   // Apps whose tickets come from the page reader check in every ~20 s. If one goes quiet while a show is
   // running, the bar turns red (with a sound) so the crew switches to one lot per purchase right away.
-  const READER_QUIET_S = 90, CHECKIN_LATE_S = 75, SHOW_OVER_S = 30 * 60;
+  const READER_QUIET_S = 90, CHECKIN_LATE_S = 75, SHOW_OVER_S = 30 * 60, WAITING_S = 30 * 60;   // heard longer ago than WAITING_S = an earlier show
   let readerWasBad = false;
   const ago = s => s < 60 ? `${Math.max(0, Math.round(s))}s` : `${Math.round(s / 60)} min`;
   async function watchReaders() {
@@ -1041,11 +1041,15 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       const here = r.live_show_id && r.live_show_id === showId ? ` · ${sales.length} here` : "";
       const listed = r.feed_total != null ? ` · ${app} lists ${r.feed_total} sales${here}` : "";
       let level = "ok", text;
-      if (hb > CHECKIN_LATE_S) { level = "bad"; text = `${app} page reader${who} stopped checking in ${ago(hb)} ago. The computer, Chrome, or the ${app} tab may be closed or asleep.`; }
-      else if (heard == null || heard > READER_QUIET_S) { level = "bad"; text = heard == null ? `${app} page reader${who} can't hear ${app}'s sales list. Open the LIVE dashboard on the Auction tab.` : `${app} page reader${who} hasn't heard ${app}'s sales list for ${ago(heard)}. Keep the LIVE dashboard open on the Auction tab.`; }
+      // Red only for real failures: the live page can't be found, or sales stopped coming in mid-show.
+      // Before the first sale of a show (nothing heard yet, or only from an earlier show) it's yellow: waiting.
+      if (hb > CHECKIN_LATE_S) { level = "bad"; text = `Can't find the ${app} live page${who} (last seen ${ago(hb)} ago). The computer, Chrome, or the ${app} tab may be closed or asleep.`; }
+      else if (heard == null || heard > WAITING_S) { level = "warn"; text = `Waiting for sales information from the ${app} page${who}. Keep the LIVE dashboard open on the Auction tab.`; }
+      else if (heard > READER_QUIET_S) { level = "bad"; text = `Stopped reading sales from the ${app} page${who} ${ago(heard)} ago. Keep the LIVE dashboard open on the Auction tab.`; }
       else if (r.feed_missing > 0) { level = "warn"; text = `${r.feed_missing} ${app} sale${r.feed_missing === 1 ? "" : "s"} not in the Ticket System yet (resending)${listed}`; }
       else if (r.page_visible === false) { level = "warn"; text = `${app} page reader${who}: the ${app} tab is hidden, so Chrome may slow it down. Keep it showing.${listed}`; }
       else text = `${app} page reader${who}: hearing ${app} (${ago(heard)} ago)${listed}`;
+      if (level !== "bad" && r.show_key && !r.live_show_id) text += ` · New ${app} show started: waiting for its first sale (buyer #1)`;
       if (level === "bad" || (level === "warn" && worst === "ok")) worst = level;
       return `<div class="row"><span>${text}</span></div>`;
     });

@@ -26,9 +26,9 @@ async function draw() {
       $("newShow").dataset.p = who.platform;
       $("hear").hidden = !(who.feedBased && mode === "read");
       if (who.feedBased && mode === "read") {
-        const ok = who.hearing != null && who.hearing <= 60;
-        $("hear").className = ok ? "ok" : "bad";
-        $("hear").textContent = who.hearing == null ? `Not hearing ${who.name}'s sales list yet. Open the LIVE dashboard on the Auction tab.`
+        const ok = who.hearing != null && who.hearing <= 60, waiting = who.hearing == null || who.hearing > 30 * 60;
+        $("hear").className = ok ? "ok" : waiting ? "warn" : "bad";
+        $("hear").textContent = waiting ? `Waiting for sales information from the ${who.name} page. Keep the LIVE dashboard open on the Auction tab.`
           : ok ? `Hearing ${who.name}'s sales list (${who.hearing}s ago) · ${who.sent} sales sent`
           : `${who.name}'s sales list went quiet ${Math.round(who.hearing / 60)} min ago. Keep the dashboard showing on the Auction tab.`;
       }
