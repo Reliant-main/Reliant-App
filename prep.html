@@ -71,6 +71,12 @@ ol.items .acts .wide { font-size: 13px; }
 .bridgeFail h2 { font: 400 32px var(--f-display); margin: 0 0 8px; }
 .bridgeFail a { color: var(--gilt); }
 @media (max-width: 520px) { .head .btn { flex: 1; } }
+/* Scan bar stays pinned under the top bar, so the cursor never has to be scrolled back to */
+.pin { position: sticky; top: var(--appbarH, 48px); z-index: 10; background: var(--bg); margin: 12px -16px 0; padding: 8px 16px 2px; border-bottom: 1px solid var(--line); }
+.pin .msg { margin: 6px 0 0; }
+.pin .btn { white-space: nowrap; }
+@media (max-width: 600px) { .pin .scanrow { flex-wrap: wrap; } .pin .scanrow input { flex-basis: 100%; } .pin .scanrow .btn { flex: 1; } }
+html { scroll-padding-top: var(--pinBottom, 160px); }
 
 /* ===== App look: top bar, icon rail, colors (Show Prep works exactly as before) ===== */
 .appbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 8px 14px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); background: var(--bar, #10261f); color: var(--bar-ink, #eef0ea); }
@@ -135,13 +141,16 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
       <h2 id="lName"></h2>
       <span class="count" id="lCount"></span>
     </div>
-    <form class="scanrow" id="scanForm" autocomplete="off" style="margin-top:12px">
-      <input type="text" id="scan" inputmode="numeric" enterkeyhint="done" placeholder="Scan or type an ISBN" aria-label="ISBN">
-      <button class="btn primary" type="submit">Add</button>
-    </form>
+    <div class="pin" id="pin">
+      <form class="scanrow" id="scanForm" autocomplete="off">
+        <input type="text" id="scan" inputmode="numeric" enterkeyhint="done" placeholder="Scan or type an ISBN" aria-label="ISBN">
+        <button class="btn primary" type="submit">Add</button>
+        <button class="btn primary" type="button" id="addSet">Add set</button>
+        <button class="btn" type="button" id="add2nd">+ 2nd book</button>
+      </form>
+      <p class="msg" id="msg"></p>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-      <button class="btn primary" type="button" id="addSet">Add set</button>
-      <button class="btn" type="button" id="add2nd">+ 2nd book</button>
       <button class="btn" type="button" id="camBtn" hidden>Scan with camera</button>
       <button class="btn" type="button" id="clearSet">Clear current set</button>
       <button class="btn" type="button" id="backSet">Bring back last set</button>
@@ -152,7 +161,6 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     </div>
     <p class="sub" id="holdLine" style="margin:8px 0 0"></p>
     <div class="cam" id="cam" hidden><video id="video" playsinline muted></video><span class="line"></span></div>
-    <p class="msg" id="msg"></p>
     <ol class="items" id="items"></ol>
   </section>
 </div>
@@ -250,8 +258,18 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
   function show() {
     $("vLists").hidden = !!openId; $("vList").hidden = !openId;
     armed2nd = false;
-    if (openId) { drawList(); setTimeout(() => $("scan").focus(), 0); } else { stopCam(); drawLists(); }
+    if (openId) { drawList(); measurePin(); refocus(); } else { stopCam(); drawLists(); }
   }
+  // Put the cursor back in the scan bar (it's pinned on screen, so no scrolling needed)
+  const refocus = () => setTimeout(() => { const s = $("scan"); if (s && !$("vList").hidden) s.focus({ preventScroll: true }); }, 0);
+  const measurePin = () => {
+    const bar = document.querySelector(".appbar"), pin = $("pin");
+    const h = bar ? bar.offsetHeight : 0;
+    document.documentElement.style.setProperty("--appbarH", h + "px");
+    if (pin) document.documentElement.style.setProperty("--pinBottom", (h + pin.offsetHeight + 8) + "px");
+  };
+  window.addEventListener("resize", measurePin);
+  if (window.ResizeObserver) new ResizeObserver(measurePin).observe(document.getElementById("pin"));
   const setMsg = (id, t, kind) => { const m = $(id); m.textContent = t; m.className = "msg" + (kind ? " " + kind : ""); };
   async function save(l, fields) {
     try { await db.doc("prep/" + l.id).update({ ...fields, updatedAt: Date.now() }); }
@@ -294,23 +312,23 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     store(l, a, p);
     setMsg("msg", `#${a.filter(x => !isDiv(x)).length} ${label(isbn)}${b ? "" : " · not in the book list yet"}${again ? " · already in this list once (kept both)" : ""}`, b ? "ok" : "bad");
   }
-  $("scanForm").onsubmit = e => { e.preventDefault(); const v = $("scan").value.trim(); $("scan").value = ""; if (v) addIsbn(v); $("scan").focus(); };
+  $("scanForm").onsubmit = e => { e.preventDefault(); const v = $("scan").value.trim(); $("scan").value = ""; if (v) addIsbn(v); refocus(); };
   $("addSet").onclick = () => {
     const l = cur(); if (!l) return;
     const { a, p } = rowsOf(l);
-    if (!a.length || isDiv(a[a.length - 1])) { setMsg("msg", "Scan at least one book into this set first.", "bad"); $("scan").focus(); return; }
+    if (!a.length || isDiv(a[a.length - 1])) { setMsg("msg", "Scan at least one book into this set first.", "bad"); refocus(); return; }
     a.push(DIVIDER); p.push(""); armed2nd = false; lastAdded = -1;
     store(l, a, p);
     setMsg("msg", `Set ${setCount(l) + 1} started · scan its first book`, "ok");
     const items = $("items"); items.lastElementChild && items.lastElementChild.scrollIntoView({ block: "nearest" });
-    $("scan").focus();
+    refocus();
   };
   $("add2nd").onclick = () => {
     const l = cur(); if (!l) return;
     const { a, p } = rowsOf(l), k = lastBook(a);
-    if (k < 0 || (k < a.length - 1)) { setMsg("msg", "Scan the first book, then tap + 2nd book.", "bad"); $("scan").focus(); return; }
-    if (p[k]) { setMsg("msg", "That book already has a 2nd book.", "bad"); $("scan").focus(); return; }
-    armed2nd = !armed2nd; draw2nd(); setMsg("msg", armed2nd ? "Scan the 2nd book to sell with the one above." : ""); $("scan").focus();
+    if (k < 0 || (k < a.length - 1)) { setMsg("msg", "Scan the first book, then tap + 2nd book.", "bad"); refocus(); return; }
+    if (p[k]) { setMsg("msg", "That book already has a 2nd book.", "bad"); refocus(); return; }
+    armed2nd = !armed2nd; draw2nd(); setMsg("msg", armed2nd ? "Scan the 2nd book to sell with the one above." : ""); refocus();
   };
   $("items").addEventListener("click", e => {
     const b = e.target.closest("button[data-a]"); if (!b) return;
@@ -321,9 +339,9 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     else if (act === "pair") { if (i < 1 || isDiv(a[i - 1]) || p[i - 1] || p[i]) return; p[i - 1] = a[i]; a.splice(i, 1); p.splice(i, 1); lastAdded = i - 1; setMsg("msg", `${label(p[i - 1])} now sells together with ${label(a[i - 1])}`, "ok"); }
     else if (act === "unpair") { setMsg("msg", `${label(p[i])} is its own book again`, "ok"); a.splice(i + 1, 0, p[i]); p.splice(i + 1, 0, ""); p[i] = ""; lastAdded = i + 1; }
     else { const j = act === "up" ? i - 1 : i + 1; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; [p[i], p[j]] = [p[j], p[i]]; lastAdded = j; }
-    store(l, a, p);
+    store(l, a, p); refocus();
   });
-  $("lPlat").onchange = e => { const l = cur(); if (!l) return; l.platform = e.target.value; drawList(); save(l, { platform: l.platform }); };
+  $("lPlat").onchange = e => { const l = cur(); if (!l) return; l.platform = e.target.value; drawList(); save(l, { platform: l.platform }); refocus(); };
   let relArm = 0;
   $("release").onclick = () => {
     const l = cur(); if (!l) return;
@@ -341,7 +359,7 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     l.lastCleared = { at: d + 1, a: a.slice(d + 1), p: p.slice(d + 1) };
     a.length = d + 1; p.length = d + 1; armed2nd = false; lastAdded = -1;
     l.isbns = a; l.pairs = p; drawList(); save(l, { isbns: a, pairs: p, lastCleared: l.lastCleared });
-    setMsg("msg", "Current set cleared · Bring back last set puts the books back", "bad");
+    setMsg("msg", "Current set cleared · Bring back last set puts the books back", "bad"); refocus();
   };
   $("backSet").onclick = () => {
     const l = cur(); if (!l) return;
@@ -353,12 +371,12 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
       a.splice(d, 1); p.splice(d, 1);
       setMsg("msg", `Back in the set before${curLen ? ` · ${curLen} book${curLen === 1 ? "" : "s"} joined it` : ""}`, "ok");
     } else return;
-    armed2nd = false; l.isbns = a; l.pairs = p; drawList(); save(l, { isbns: a, pairs: p, lastCleared: l.lastCleared || null });
+    armed2nd = false; l.isbns = a; l.pairs = p; drawList(); save(l, { isbns: a, pairs: p, lastCleared: l.lastCleared || null }); refocus();
   };
   $("rename").onclick = () => {
     const l = cur(); if (!l) return;
     const name = (prompt("New name for this list", l.name || "") || "").trim().slice(0, 60);
-    if (name) { l.name = name; drawList(); save(l, { name }); }
+    if (name) { l.name = name; drawList(); save(l, { name }); } refocus();
   };
   let delArm = 0;
   $("del").onclick = async () => {
