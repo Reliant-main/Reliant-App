@@ -180,12 +180,12 @@ a.btn { text-decoration: none; display: inline-block; }
   function render() {
     if (!D) return;
     const last30 = shows.filter(s => { const [y, m, d] = s.date.split("-").map(Number); return (Date.now() - Date.UTC(y, m - 1, d)) / 864e5 <= 30; });
-    const live = shows.filter(s => s.status === "live");
+    const live = shows.filter(s => s.status === "live" && !s.closed && !s.test);
     const k = [
       ["Shows, last 30 days", int(last30.length), `${int(last30.reduce((a, s) => a + s.sold, 0))} books sold`],
       ["Revenue, last 30 days", money(last30.reduce((a, s) => a + s.rev, 0)), last30.length ? money(last30.reduce((a, s) => a + s.rev, 0) / last30.length) + " per show" : ""],
       ...(D.costs ? [["Profit, last 30 days", money(last30.reduce((a, s) => a + (+s.after || 0), 0)), "after giveaways"]] : []),
-      ["Still in Staging", int(live.length), live.length ? live.slice(0, 2).map(s => s.name).join(", ") + (live.length > 2 ? ` and ${live.length - 2} more` : "") : "every show copied to the Roster"],
+      ["Open shows", int(live.length), live.length ? live.slice(0, 2).map(s => s.name).join(", ") + (live.length > 2 ? ` and ${live.length - 2} more` : "") : "every show is closed"],
       ["Upcoming events", int(D.events.filter(e => e[5] >= 0 && !e[6]).length), "in the next 30 days"]
     ];
     $("kpis").innerHTML = k.map(([kk, v, d]) => `<div class="kpi"><span class="k">${kk}</span><span class="v">${v}</span><span class="d">${esc(d)}</span></div>`).join("");
