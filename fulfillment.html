@@ -85,9 +85,11 @@ tr:last-child td { border-bottom: 0; }
 .calc tr.tot td { font-weight: 700; border-top: 2px solid var(--line); }
 @media (max-width: 700px) {
   .wrap { padding-inline: 12px; }
-  input, .search { font-size: 16px !important; }
+  input, .search, select { font-size: 16px !important; }
   .search { width: 100%; }
   .hide-sm { display: none; }
+  .panel { padding: 12px; }
+  .kpi { padding: 10px 12px; }
 }
 </style>
 <style>
@@ -120,14 +122,51 @@ td.big { font-weight: 700; font-size: 15px; }
 details.cust { border-bottom: 1px solid var(--line); }
 details.cust summary { cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 14px; padding: 8px; align-items: baseline; }
 details.cust summary span.num { font-variant-numeric: tabular-nums; }
-.bhead, details.cust.buyer summary { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px 70px; gap: 14px; align-items: start; }
-.bhead { padding: 0 8px 4px 28px; }
+.bhead, details.cust.buyer summary { display: grid; grid-template-columns: 22px minmax(0, 1.6fr) minmax(0, .7fr) 90px 150px; gap: 14px; align-items: start; }
+.bhead { padding: 0 8px 4px 8px; }
+details.cust.buyer summary { list-style: none; } details.cust.buyer summary::-webkit-details-marker { display: none; }
+details.cust.buyer .pk input { width: 18px; height: 18px; margin: 2px 0 0; cursor: pointer; }
+details.cust.buyer .act { text-align: right; }
+details.cust.buyer.isdone summary .t { color: var(--ink-2); }
+.donemark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--good); color: #0e1915; font: 800 12px var(--f-ui); vertical-align: 1px; }
+.btools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.btools .grow { flex: 1 1 0; }
+.btools .seg .n { font: 500 11.5px var(--f-mono); opacity: .8; margin-left: 2px; }
+.btools .sortsel select { padding: 6px 8px; font-size: 13px; }
 details.cust.buyer summary { padding: 10px 8px; }
 details.cust.buyer .items { padding: 0 8px 12px 8px; }
 details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--ink-2); }
 
 /* tighter top now the App's top bar and sidebar frame every page */
 .wrap { padding-top: 14px; }
+@media (max-width: 700px) {
+  /* buyers: a card per buyer instead of columns */
+  .bhead { display: none !important; }
+  details.cust.buyer summary { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "pk who tot" "pk qty act"; gap: 6px 10px; padding: 12px 4px; }
+  details.cust.buyer .pk { grid-area: pk; } details.cust.buyer .who { grid-area: who; min-width: 0; overflow-wrap: anywhere; }
+  details.cust.buyer .qty { grid-area: qty; font-size: 13px; color: var(--ink-2); } details.cust.buyer .tot { grid-area: tot; font-weight: 600; }
+  details.cust.buyer .act { grid-area: act; }
+  details.cust.buyer .items { padding: 0 0 12px; }
+  .btools { align-items: stretch; } .btools .grow { display: none; } .btools .sortsel { flex: 1 1 100%; } .btools #printLists { flex: 1 1 100%; }
+  /* item tables turn into stacked rows */
+  #buyerView table, #buyerView tbody, #buyerView tr, #buyerView td { display: block; width: 100%; }
+  #buyerView thead { display: none; }
+  #buyerView tr { border-bottom: 1px solid var(--line); padding: 8px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  #buyerView td { border: 0; padding: 0; overflow-wrap: anywhere; }
+  #buyerView td.num { text-align: left; }
+  #buyerView tr > td:nth-child(3) { grid-column: 1; grid-row: 1; }
+  #buyerView tr > td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; }
+  #buyerView tr > td:nth-child(2), #buyerView tr > td:nth-child(6) { text-align: right; }
+  #buyerView td[colspan] { grid-column: 1 / -1; }
+  /* sales by sale: same idea */
+  #saleView table, #saleView tbody, #saleView tr, #saleView td { display: block; width: 100%; }
+  #saleView thead { display: none; }
+  #saleView tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  #saleView td { border: 0; padding: 0; overflow-wrap: anywhere; }
+  #saleView td:empty, #saleView td.hide-sm { display: none; }
+  #saleView td.big { min-width: 34px; }
+  #saleView td[colspan] { grid-column: 1 / -1; }
+}
 </style>
 </head>
 <body>
@@ -237,6 +276,9 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   ];
 
   let L = null, D = null, showId = null, extra = new Set(), view = ls.get("ful.view") === "buyer" ? "buyer" : "sale";
+  // By buyer: which list (to do / completed), the order, and the buyers ticked for packing lists
+  let bTab = "todo", bSort = ["old", "new", "name", "cubby"].includes(ls.get("ful.bsort")) ? ls.get("ful.bsort") : "old";
+  const picked = new Set();
   let openSale = "", openBuyer = "", openAssign = "", tab = "show", C = null, cOpen = "";
   const P = new URLSearchParams(location.search);
   const TYPE = { used: "used", vintage: "vintage" };
@@ -303,14 +345,17 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   async function loadShow() {
     if (!showId) { D = null; drawShow(); return; }
     const ids = selIds(), key = ids.join(",");
-    const [res, cub] = await Promise.all([Promise.all(ids.map(id => sb().rpc("ful_show", { p_show: id }))),
-      sb().rpc("ful_cubbies", { p_shows: ids }).then(r => r, () => ({ data: null }))]);
+    const [res, cub, done] = await Promise.all([Promise.all(ids.map(id => sb().rpc("ful_show", { p_show: id }))),
+      sb().rpc("ful_cubbies", { p_shows: ids }).then(r => r, () => ({ data: null })),
+      sb().rpc("ful_done_list", { p_shows: ids }).then(r => r, () => ({ data: null }))]);
     if (key !== selIds().join(",")) return;
     const bad = res.find(r => r.error);
     if (bad) { showErr(bad.error.message); return; }
     showErr("");
     D = merge(res.map(r => r.data));
     addCubbies(cub && cub.data);
+    const dm = new Map(((done && done.data) || []).map(x => [x.id, x]));
+    D.sales.forEach(l => { l.done = dm.get(l.id) || null; });
     if (!L.shows.some(s => s.id === showId)) drawSel();
     drawBundle(); drawShow();
   }
@@ -441,17 +486,47 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     D.sales.forEach(l => get(l.customer).lines.push(l));
     D.pending.forEach(p => get(p.user).pend.push(p));
     D.giveaways.forEach(g => { if (g.who) get(g.who).gifts.push(g); });
-    return [...m.values()].sort((a, b) => (a.key === "~") - (b.key === "~") || (b.pend.length > 0) - (a.pend.length > 0) || a.name.localeCompare(b.name));
+    const list = [...m.values()];
+    list.forEach(b => {
+      const live = b.lines.filter(l => l.status === "sold");
+      b.first = Math.min(...b.lines.map(whenOf), Infinity);
+      b.done = live.length > 0 && !b.pend.length && live.every(l => l.done);
+      b.doneAt = b.done ? Math.max(...live.map(l => Date.parse(l.done.at) || 0)) : 0;
+      b.doneBy = b.done ? (live.find(l => l.done.by) || { done: {} }).done.by || "" : "";
+      b.cubby = (live.find(l => l.cubby) || {}).cubby || "";
+    });
+    const cubKey = c => { const m = /^([A-Z]+)(\d+)$/.exec(c || ""); return m ? m[1].padEnd(3, "~") + String(+m[2]).padStart(4, "0") : "~~~~"; };
+    const by = { old: (a, b) => a.first - b.first, new: (a, b) => b.first - a.first, name: (a, b) => a.name.localeCompare(b.name),
+                 cubby: (a, b) => cubKey(a.cubby).localeCompare(cubKey(b.cubby)) || a.first - b.first }[bSort];
+    return list.sort((a, b) => (a.key === "~") - (b.key === "~") || by(a, b) || a.name.localeCompare(b.name));
   }
+  // when a book sold: the Ticket System's time, else the show's date and the sale number
+  const whenOf = l => l.at ? Date.parse(l.at) : Date.parse((showOf(l) || {}).date || 0) + (l.sale || 0);
+  const ago = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
   function drawBuyers(qv) {
     const bn = qv.replace(/^buyer\s*/, "").replace("#", "");
-    const all = buyers(), list = all.filter(b => !qv || b.name.toLowerCase().includes(qv) || (b.lines.length && matches(b.lines, qv)) || (/^\d{1,4}$/.test(bn) && (b.lines.some(l => String(l.bnum) === bn) || b.pend.some(p => String(p.buyer) === bn))));
+    const all = buyers(), nDone = all.filter(b => b.done).length, nTodo = all.length - nDone;
+    const inTab = all.filter(b => bTab === "done" ? b.done : !b.done);
+    const list = inTab.filter(b => !qv || b.name.toLowerCase().includes(qv) || (b.lines.length && matches(b.lines, qv)) || (/^\d{1,4}$/.test(bn) && (b.lines.some(l => String(l.bnum) === bn) || b.pend.some(p => String(p.buyer) === bn))));
     const books = all.reduce((a, b) => a + b.lines.length, 0);
+    [...picked].forEach(k => { if (!all.some(b => b.key === k)) picked.delete(k); });
     $("salesSub").textContent = `${int(all.filter(b => b.key !== "~").length)} buyers · ${int(books)} books${qv ? ` · ${int(list.length)} match` : ""}`;
-    const when = l => l.at ? Date.parse(l.at) : Date.parse((showOf(l) || {}).date || 0) + (l.sale || 0);
+    const when = whenOf;
+    const nPick = list.filter(b => picked.has(b.key)).length;
+    const bar = `<div class="btools">
+        <div class="seg" role="group" aria-label="To do or completed"><button type="button" data-btab="todo" aria-pressed="${bTab === "todo"}">To do <span class="n">${int(nTodo)}</span></button><button type="button" data-btab="done" aria-pressed="${bTab === "done"}">Completed <span class="n">${int(nDone)}</span></button></div>
+        <label class="fl sortsel">Sort<select class="seltop" id="bSort" aria-label="Sort buyers">
+          <option value="old"${bSort === "old" ? " selected" : ""}>Purchase time: oldest first</option>
+          <option value="new"${bSort === "new" ? " selected" : ""}>Purchase time: newest first</option>
+          <option value="cubby"${bSort === "cubby" ? " selected" : ""}>Cubby</option>
+          <option value="name"${bSort === "name" ? " selected" : ""}>Name A–Z</option></select></label>
+        <span class="grow"></span>
+        <label class="chk"><input type="checkbox" id="pickAll"${list.length && nPick === list.length ? " checked" : ""}> Select all</label>
+        <button class="btn pri" type="button" id="printLists"${list.length ? "" : " disabled"}>🖨 Print packing lists${nPick ? ` (${nPick})` : ` · all ${int(list.length)}`}</button>
+      </div>`;
     const stamp = l => { if (!l.at) return dfmt((showOf(l) || {}).date) + (l.time ? ", " + l.time : ""); const d = new Date(l.at);
       return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
-    $("buyerView").innerHTML = list.length ? `<div class="bhead sub"><span>Buyer</span><span>Order quantity</span><span class="num">Total</span><span class="num">Shows</span></div>` + list.map(b => {
+    $("buyerView").innerHTML = bar + (list.length ? `<div class="bhead sub"><span></span><span>Buyer</span><span>Order quantity</span><span class="num">Total</span><span></span></div>` + list.map(b => {
       const lines = b.lines.slice().sort((x, y) => when(x) - when(y) || (x.sale ?? 0) - (y.sale ?? 0) || x.id - y.id);
       const live = lines.filter(l => l.status === "sold"), total = live.reduce((a, l) => a + (+l.price || 0), 0);
       const shows = new Set(lines.map(l => l.showId)).size, edLive = live.filter(edOf), open = openBuyer === b.key;
@@ -469,22 +544,63 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
         const same = edLive.filter(x => x.showId === l.showId && (b.key !== "~" || x.sale === l.sale));   // the rest of this order: same show
         return row + `<tr><td colspan="6">${cancelBox({ title: "Cancel a book for " + orderTag(b.key === "~" ? "" : b.name, sh, l.bnum) }, same, b.key === "~" ? "" : b.name, l.id)}</td></tr>`;
       }).join("");
-      return `<details class="cust buyer"${open ? " open" : ""} data-bk="${esc(b.key)}"><summary>
-          <span>${[...new Set(live.map(l => l.cubby).filter(Boolean))].map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? "" : "s"} need a book</span>` : ""}</span>
-          <span>Order quantity: ${int(live.length)}<div class="a">Total items: ${int(lines.length)}${lines.length > live.length ? ` · ${int(lines.length - live.length)} canceled` : ""}</div></span>
-          <span class="num">${money(total)}</span><span class="num a">${int(shows)}${b.gifts.length ? `<div>${int(b.gifts.length)} given</div>` : ""}</span></summary>
+      const canDone = b.key !== "~" && live.length > 0 && !b.pend.length;
+      return `<details class="cust buyer${b.done ? " isdone" : ""}"${open ? " open" : ""} data-bk="${esc(b.key)}"><summary>
+          <span class="pk"><input type="checkbox" data-pick="${esc(b.key)}" aria-label="Select ${esc(b.name)} for packing lists"${picked.has(b.key) ? " checked" : ""}></span>
+          <span class="who">${b.done ? '<span class="donemark" title="Completed">✓</span> ' : ""}${[...new Set(live.map(l => l.cubby).filter(Boolean))].map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}<div class="a">First bought ${isFinite(b.first) ? esc(ago(b.first)) : "–"}${shows > 1 ? ` · ${int(shows)} shows` : ""}${b.gifts.length ? ` · ${int(b.gifts.length)} given` : ""}</div>${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? "" : "s"} need a book</span>` : ""}${b.done ? `<div class="a ok">Completed ${esc(ago(b.doneAt))}${b.doneBy ? " by " + esc(b.doneBy) : ""}</div>` : ""}</span>
+          <span class="qty">${int(live.length)} book${live.length === 1 ? "" : "s"}${lines.length > live.length ? `<div class="a">${int(lines.length - live.length)} canceled</div>` : ""}</span>
+          <span class="num tot">${money(total)}</span>
+          <span class="act">${b.done ? `<button class="btn sm" type="button" data-undone="${esc(b.key)}">Not completed</button>` : canDone ? `<button class="btn sm pri" type="button" data-done="${esc(b.key)}">✓ Complete</button>` : ""}</span></summary>
         <div class="items" style="display:grid;gap:10px">
           ${lines.length ? `<div class="tbl"><table><thead><tr><th class="plain">Order</th><th class="plain">Status</th><th class="plain">Item</th><th class="plain num">Amount</th><th class="plain">LIVE session</th><th class="plain"></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
           ${b.pend.map(p => pendRow(p)).join("")}
           ${b.gifts.map(g => `<div class="a">Giveaway: ${esc(g.title)} · ${esc(g.type)} · ${esc(showOf(g) ? showOf(g).name : "")}</div>`).join("")}
         </div></details>`;
-    }).join("") : `<p class="empty">${qv ? "No buyer matches." : "No sales yet."}</p>`;
+    }).join("") : `<p class="empty">${qv ? "No buyer matches." : bTab === "done" ? "No completed orders yet." : all.length ? "Every order is completed." : "No sales yet."}</p>`);
     // forms for open assignments inside the buyer cards
     document.querySelectorAll("#buyerView [data-asgbox]").forEach(mountAssign);
   }
   $("buyerView").addEventListener("toggle", e => { const d = e.target.closest && e.target.closest("details[data-bk]"); if (d) openBuyer = d.open ? d.dataset.bk : (openBuyer === d.dataset.bk ? "" : openBuyer); }, true);
-  $("buyerView").addEventListener("click", e => {
+  $("buyerView").addEventListener("click", async e => {
+    const tb = e.target.closest("[data-btab]");
+    if (tb) { bTab = tb.dataset.btab; openBuyer = ""; drawSales(); return; }
+    const pk = e.target.closest("[data-pick]");
+    if (pk) {   // a tick box inside the row header: tick it without opening the row
+      e.preventDefault();
+      const k = pk.dataset.pick; picked.has(k) ? picked.delete(k) : picked.add(k);
+      drawSales(); return;
+    }
+    if (e.target.id === "pickAll") {
+      const vis = [...$("buyerView").querySelectorAll("[data-pick]")].map(x => x.dataset.pick);
+      const on = e.target.checked; vis.forEach(k => on ? picked.add(k) : picked.delete(k));
+      drawSales(); return;
+    }
+    if (e.target.id === "printLists") { printLists(); return; }
+    const dn = e.target.closest("[data-done],[data-undone]");
+    if (dn) {
+      e.preventDefault();
+      const k = dn.dataset.done || dn.dataset.undone, on = !!dn.dataset.done;
+      const b = buyers().find(x => x.key === k); if (!b) return;
+      const ids = b.lines.filter(l => l.status === "sold").map(l => l.id);
+      dn.disabled = true;
+      const { error } = await sb().rpc("ful_set_done", { p_sales: ids, p_done: on });
+      if (error) { dn.disabled = false; showErr("Couldn't save: " + error.message); return; }
+      const at = new Date().toISOString(), me = (L && L.me) || "";
+      D.sales.forEach(l => { if (ids.includes(l.id)) l.done = on ? { id: l.id, at, by: me } : null; });
+      picked.delete(k);
+      if (openBuyer === k) openBuyer = "";
+      drawSales();
+      undo(on ? `${b.name} moved to Completed` : `${b.name} moved back to To do`, async () => {
+        await sb().rpc("ful_set_done", { p_sales: ids, p_done: !on });
+        D.sales.forEach(l => { if (ids.includes(l.id)) l.done = !on ? { id: l.id, at, by: me } : null; });
+        drawSales();
+      });
+      return;
+    }
     salesClick(e);
+  });
+  $("buyerView").addEventListener("change", e => {
+    if (e.target.id === "bSort") { bSort = e.target.value; ls.set("ful.bsort", bSort); drawSales(); }
   });
   $("viewSeg").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; view = b.dataset.v; ls.set("ful.view", view); openSale = ""; D && drawSales(); });
 
@@ -600,6 +716,68 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       setTimeout(hideUndo, 3000); loadShow();
     };
     undoT = setInterval(() => { left--; if (left <= 0) hideUndo(); else btn.textContent = `Undo (${left})`; }, 1000);
+  }
+
+  // 8-second Undo for Complete / Not completed
+  function undo(text, fn) {
+    hideUndo();
+    let left = 8; const btn = $("undoBtn");
+    $("undoTxt").textContent = text;
+    btn.hidden = false; btn.disabled = false; btn.textContent = `Undo (${left})`; $("undoBar").style.display = "flex";
+    btn.onclick = async () => { clearInterval(undoT); btn.disabled = true; await fn(); hideUndo(); };
+    undoT = setInterval(() => { left--; if (left <= 0) hideUndo(); else btn.textContent = `Undo (${left})`; }, 1000);
+  }
+
+  // ---------- packing lists (black and white, letter paper, one buyer per page) ----------
+  function printLists() {
+    const qv = $("q").value.trim().toLowerCase();
+    const vis = [...$("buyerView").querySelectorAll("[data-pick]")].map(x => x.dataset.pick);
+    const keys = vis.filter(k => picked.has(k)).length ? vis.filter(k => picked.has(k)) : vis;
+    const all = buyers(), list = keys.map(k => all.find(b => b.key === k)).filter(Boolean);
+    if (!list.length) return;
+    const now = new Date();
+    const page = b => {
+      const lines = b.lines.filter(l => l.status === "sold").sort((x, y) => whenOf(x) - whenOf(y) || (x.sale ?? 0) - (y.sale ?? 0));
+      const cubs = [...new Set(lines.map(l => l.cubby).filter(Boolean))];
+      const nums = [...new Set(lines.filter(l => l.bnum != null).map(l => l.bnum))];
+      const bnums = nums.length <= 1 ? nums.map(n => "#" + n)   // one number (several shows from one stream share it)
+        : [...new Set(lines.filter(l => l.bnum != null).map(l => `#${l.bnum} (${shortName(showOf(l))})`))];
+      const plats = [...new Set(lines.map(l => PLAT[(showOf(l) || {}).plat] || "").filter(Boolean))];
+      const shows = [...new Set(lines.map(l => (showOf(l) || {}).name).filter(Boolean))];
+      const dn = (lines.find(l => l.dname && l.dname.toLowerCase() !== b.name.toLowerCase()) || {}).dname || "";
+      const total = lines.reduce((a, l) => a + (+l.price || 0), 0);
+      const gifts = b.gifts.map(g => `<tr><td class="bx">☐</td><td><b>${esc(g.title)}</b><div class="s">Giveaway · ${esc(g.type || "")}</div></td><td class="m">${esc(g.isbn || "")}</td><td></td><td class="r">Free</td></tr>`).join("");
+      return `<section class="pg">
+        <div class="hd"><div><div class="s">RELIANT DISTRIBUTION · PACKING LIST</div><h1>${esc(b.name)}</h1>${dn ? `<div>${esc(dn)}</div>` : ""}</div>
+          <div class="cb">${cubs.length ? cubs.map(c => `<div class="cub">${esc(c)}</div>`).join("") : '<div class="s">No cubby</div>'}</div></div>
+        <table class="meta"><tr><td><span class="s">Platform</span><br>${esc(plats.join(", ") || "–")}</td><td><span class="s">Buyer number</span><br>${esc(bnums.join(", ") || "–")}</td><td><span class="s">Show</span><br>${esc(shows.join(" + ") || "–")}</td><td><span class="s">Books</span><br>${int(lines.length)}${b.gifts.length ? ` + ${int(b.gifts.length)} free` : ""}</td></tr></table>
+        <table class="items"><thead><tr><th class="bx">✓</th><th>Book</th><th>ISBN</th><th>Sale #</th><th class="r">Price</th></tr></thead><tbody>
+          ${lines.map(l => `<tr><td class="bx">☐</td><td><b>${esc(l.title)}</b>${l.author ? `<div class="s">${esc(l.author)}</div>` : ""}${l.stock === "used" ? '<div class="s">Used</div>' : ""}</td><td class="m">${esc(l.code && l.stock === "used" ? l.code : l.isbn)}</td><td class="m">${l.sale != null ? esc(l.sale) : "–"}</td><td class="r">${money(l.price)}</td></tr>`).join("")}${gifts}
+        </tbody><tfoot><tr><td></td><td colspan="3"><b>Total paid</b></td><td class="r"><b>${money(total)}</b></td></tr></tfoot></table>
+        <div class="ft">Packed by ______________________ &nbsp; Date ____________ &nbsp; · &nbsp; Printed ${esc(now.toLocaleString())}</div>
+      </section>`;
+    };
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Packing lists</title><style>
+      @page { size: letter; margin: 0.5in; }
+      * { box-sizing: border-box; } body { margin: 0; font: 11pt/1.35 Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+      .pg { page-break-after: always; break-after: page; } .pg:last-child { page-break-after: auto; break-after: auto; }
+      .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #000; padding-bottom: 8px; }
+      h1 { margin: 2px 0 0; font-size: 22pt; word-break: break-all; }
+      .s { font-size: 8.5pt; color: #333; letter-spacing: .04em; }
+      .cb { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .cub { border: 3px solid #000; border-radius: 6px; padding: 4px 12px; font: bold 24pt Arial, sans-serif; }
+      table { width: 100%; border-collapse: collapse; }
+      .meta td { padding: 8px 6px; border-bottom: 1px solid #000; vertical-align: top; width: 25%; }
+      .items { margin-top: 12px; } .items th { text-align: left; font-size: 9pt; border-bottom: 2px solid #000; padding: 4px 6px; }
+      .items td { padding: 6px; border-bottom: 1px solid #999; vertical-align: top; } .items tr { page-break-inside: avoid; }
+      .items tfoot td { border-top: 2px solid #000; border-bottom: 0; padding-top: 8px; }
+      .bx { width: 26px; font-size: 14pt; text-align: center; } .m { font-family: "Courier New", monospace; font-size: 9.5pt; white-space: nowrap; } .r { text-align: right; white-space: nowrap; }
+      .ft { margin-top: 18px; font-size: 9pt; }
+    </style></head><body>${list.map(page).join("")}</body></html>`;
+    let f = $("printFrame");
+    if (!f) { f = document.createElement("iframe"); f.id = "printFrame"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden"; document.body.appendChild(f); }
+    f.onload = () => setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch {} }, 80);
+    f.srcdoc = html;
   }
 
   // ---------- giveaways ----------
