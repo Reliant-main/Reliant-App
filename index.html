@@ -578,18 +578,22 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
         .filter(s => !s.test);
       const last30 = shows.filter(s => (Date.now() - parseD(s.date)) / 864e5 <= 30);
       const sold = last30.reduce((a, s) => a + s.sold, 0), rev = last30.reduce((a, s) => a + s.rev, 0);
-      const k = [
+      const fin = MANAGER.includes(me.role);   // operators and scanners see no money on the home screen
+      const k = fin ? [
         ["Revenue", money(rev), `${int(last30.length)} shows · ${last30.length ? money(rev / last30.length) : "–"} per show`],
         ...(D.costs ? [["Profit", money(last30.reduce((a, s) => a + (+s.after || 0), 0)), "after giveaways"]] : []),
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""],
         ["Average sale", sold ? money(rev / sold) : "–", "per book"]
+      ] : [
+        ["Shows", int(last30.length), "in the last 30 days"],
+        ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""]
       ];
       $("hKpis").innerHTML = k.map(([a, b, c]) => `<div class="kpi"><span class="k">${a}</span><span class="v">${b}</span><span class="d">${esc(c)}</span></div>`).join("");
       $("hNote").textContent = "Shows in the last 30 days";
       const recent = [...shows].sort((a, b) => b.date.localeCompare(a.date) || b.name.localeCompare(a.name)).slice(0, 6);
       const tag = t => `<span class="tag ${t === "new" ? "" : esc(t)}">${t === "new" ? "New" : t === "used" ? "Used" : "Vintage"}</span>`;
       $("recent").innerHTML = recent.length ? `<table><tbody>${recent.map(s => `<tr class="click" data-go="shows:All shows"><td><div class="t">${esc(s.name)} ${tag(s.type)}</div><div class="a">${esc(dShort(s.date))} · ${esc(PLAT[s.plat] || s.plat)}</div></td>
-        <td class="num">${int(s.sold)} sold<div class="a">${money(s.rev)}</div></td>${D.costs ? `<td class="num"><b>${money(s.after)}</b><div class="a">profit</div></td>` : ""}</tr>`).join("")}</tbody></table>`
+        <td class="num">${int(s.sold)} sold${fin ? `<div class="a">${money(s.rev)}</div>` : ""}</td>${fin && D.costs ? `<td class="num"><b>${money(s.after)}</b><div class="a">profit</div></td>` : ""}</tr>`).join("")}</tbody></table>`
         : `<div class="ok-line">No shows yet.</div>`;
       const open = shows.filter(s => !s.closed && s.status === "live");
       if (open.length) att.push(["warn", open.length, `Show${open.length === 1 ? "" : "s"} not closed yet`, "shows:All shows"]);
@@ -615,9 +619,9 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       const late = waiting.filter(o => o.late).length;
       if (late) att.push(["bad", late, `Order${late === 1 ? "" : "s"} late from the supplier`, "buying:Waiting to arrive"]);
       $("ordersPane").hidden = !waiting.length;
-      $("ordersSub").textContent = `${int(waiting.length)} order${waiting.length === 1 ? "" : "s"} · ${int(waiting.reduce((a, o) => a + o.route, 0))} books${D.costs ? " · " + money(waiting.reduce((a, o) => a + o.value, 0)) : ""}`;
+      $("ordersSub").textContent = `${int(waiting.length)} order${waiting.length === 1 ? "" : "s"} · ${int(waiting.reduce((a, o) => a + o.route, 0))} books${D.costs && MANAGER.includes(me.role) ? " · " + money(waiting.reduce((a, o) => a + o.value, 0)) : ""}`;
       $("orders").innerHTML = `<table><tbody>${waiting.slice(0, 6).map(o => `<tr class="click" data-go="buying:Waiting to arrive"><td><div class="t">${esc(o.num)}</div><div class="a">${esc((D.suppliers && D.suppliers[o.sup] && D.suppliers[o.sup][0]) || o.sup)} · ordered ${esc(dShort(o.date))}</div></td>
-        <td><span class="pill${o.late ? " bad" : ""}">${o.late ? "Late · on the way" : "On the way"}</span></td><td class="num">${int(o.route)} books</td>${D.costs ? `<td class="num"><b>${money(o.value)}</b></td>` : ""}</tr>`).join("")}</tbody></table>`;
+        <td><span class="pill${o.late ? " bad" : ""}">${o.late ? "Late · on the way" : "On the way"}</span></td><td class="num">${int(o.route)} books</td>${D.costs && MANAGER.includes(me.role) ? `<td class="num"><b>${money(o.value)}</b></td>` : ""}</tr>`).join("")}</tbody></table>`;
     } else $("ordersPane").hidden = true;
 
     $("attention").innerHTML = att.length ? att.map(([c, n, t, go]) => `<button type="button" class="att" data-go="${go}"><span class="n ${c}">${int(n)}</span><span class="tx">${esc(t)}</span><span class="go">›</span></button>`).join("")
