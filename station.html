@@ -487,7 +487,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     if (!showId) { sales = []; items = []; buyers = []; draw(); return; }
     const sid = showId;
     const [s, i, b] = await Promise.all([
-      sb.from("live_sales").select("id,live_buyer_id,total,subtotal,adj_price,spotlight_state,status,flag,order_created_at,received_at,chit_printed_at,title_chit_printed_at,transaction_type,reprint_requested_at").eq("live_show_id", sid).order("order_created_at", { ascending: true }).order("id"),
+      sb.from("live_sales").select("id,live_buyer_id,total,subtotal,adj_price,spotlight_state,status,flag,order_created_at,received_at,chit_printed_at,title_chit_printed_at,transaction_type,reprint_requested_at,pay_note").eq("live_show_id", sid).order("order_created_at", { ascending: true }).order("id"),
       sb.from("live_sale_items").select("id,live_sale_id,isbn,item_text,scan_code,in_book_list,entry_method,scanned_at,books(title,author)").eq("live_show_id", sid).order("scanned_at").order("id"),
       sb.from("live_buyers").select("id,buyer_number,username,display_name,platform_buyer_id").eq("live_show_id", sid).order("buyer_number")
     ]);
@@ -549,7 +549,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
                                : (c ? "" : `<span class="miss">Needs a book</span>`);
       return `<li class="${s.id === tid ? "target" : ""} ${c ? "cancel" : ""}">
         <span class="badge ${b ? "" : "q"}">${b ? "#" + b.buyer_number : "?"}</span>
-        <span><span class="u">${esc(b ? (b.username || b.display_name) : "No buyer sent")}</span>${s.transaction_type === "giveaway" ? `<span class="tag" title="Platform giveaway: Book Spotlight saves it to Fulfillment giveaways">giveaway</span>` : ""}${its.length > 1 ? `<span class="tag lot">LOT ${its.length}</span>` : ""}${c ? `<span class="tag bad">cancelled</span>` : ""}${s.flag ? `<span class="tag warn">${esc(s.flag)}</span>` : ""}${s.spotlight_state === "logged" ? `<span class="tag" title="Logged in Book Spotlight">Spotlight</span>` : ""}${s.adj_price != null ? `<span class="tag warn" title="Price corrected in Book Spotlight (sold for ${money(s.subtotal ?? s.total)})">price edited</span>` : ""}
+        <span><span class="u">${esc(b ? (b.username || b.display_name) : "No buyer sent")}</span>${s.transaction_type === "giveaway" ? `<span class="tag" title="Platform giveaway: Book Spotlight saves it to Fulfillment giveaways">giveaway</span>` : ""}${its.length > 1 ? `<span class="tag lot">LOT ${its.length}</span>` : ""}${c ? `<span class="tag bad">cancelled</span>` : ""}${s.status === "payment_failed" ? `<span class="tag bad" title="${esc(s.pay_note || "The buyer's payment didn't go through. Whatnot may retry it.")}">payment failed</span>` : ""}${s.flag ? `<span class="tag warn">${esc(s.flag)}</span>` : ""}${s.spotlight_state === "logged" ? `<span class="tag" title="Logged in Book Spotlight">Spotlight</span>` : ""}${s.adj_price != null ? `<span class="tag warn" title="Price corrected in Book Spotlight (sold for ${money(s.subtotal ?? s.total)})">price edited</span>` : ""}
           <div class="m">${money(priceOf(s))} · ${tm(saleTime(s))}</div><div class="bk">${books}</div></span>
         <button class="btn small" type="button" data-print="${s.id}" title="Print this chit again">Print</button></li>`;
     }).join("") : `<li class="empty" style="display:block">No sales in this show yet.</li>`;

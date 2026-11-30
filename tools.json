@@ -45,7 +45,7 @@
     {
       "id": "page-reader",
       "name": "Reliant Page Reader",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "kind": "chrome",
       "file": "extension/reliant-page-reader.zip",
       "where": "The computer that runs the live show page (TikTok, Whatnot or eBay) in Chrome.",
@@ -63,6 +63,7 @@
         "In Chrome, go to chrome://extensions and click the round arrow on Reliant Page Reader. Its connection stays."
       ],
       "changes": [
+        "0.6.0 (Nov 30): reads Whatnot. Every auction win gets a ticket at the gavel, so a buyer whose payment fails still gets a chit; Whatnot's own order attaches to the same ticket.",
         "0.5.1 (Nov 28): yellow \u201cWaiting for sales information\u201d before the first sale; red only for real failures. Start a new show clears the old show right away.", "0.5.0 (Nov 25): TikTok LIVE giveaway winners come in as giveaway tickets.",
         "0.4.1 (Nov 25): shows its version and “Update available” in its menu.",
         "0.4.0 (Nov 20): Reliant Tickets sidebar."

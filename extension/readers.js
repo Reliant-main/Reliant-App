@@ -69,12 +69,44 @@
     }).filter(Boolean);
   }
 
+  let wnLive = null;   // the Whatnot livestream the page is announcing (same id as Whatnot's official orders)
+
   window.RPR_READERS = {
     WN: {
       name: "Whatnot",
-      ready: false,
-      showKey: () => "WN-" + (pathKey(/\/live\/([\w-]+)/) || pathKey(/\/([\w-]+)\/?$/) || "page") + "-" + today(),
-      fromData(kind, text, url) { return []; },
+      ready: true,
+      // Whatnot's page announces every auction end with the winner (auction socket, topic "commerce:<livestream>"),
+      // then "payment_succeeded" (with the order number) or "payment_failed". Learned from the 11/18-11/30 recordings.
+      // The ticket is made at the gavel, so a buyer whose payment fails still gets a chit; Whatnot's official order
+      // attaches to the same ticket when it arrives.
+      showKey: () => "WN-" + (wnLive || pathKey(/\/live\/([\w-]+)/) || "page") + "-" + today(),
+      fromData(kind, text, url) {
+        if (kind !== "ws" || !/whatnot\.com\/services\/(auction|live)\//.test(url || "")) return [];
+        if (!/"(auction_ended|payment_succeeded|payment_failed)"/.test(text)) return [];
+        let m;
+        try { m = JSON.parse(text); } catch { return []; }
+        if (!Array.isArray(m) || m.length < 5) return [];
+        const [, , topic, ev, payload] = m;
+        if (!/^commerce:/.test(String(topic)) || !payload || !payload.product) return [];
+        const p = payload.product, bid = p.highestBid || null, u = bid && bid.user;
+        if (String(p.transactionType || "").toUpperCase() === "GIVEAWAY") return [];   // giveaways come from the official connection
+        if (!bid || !bid.id || !u || !u.id) return [];                                 // ended with no bids: no sale
+        const live = String(p.livestreamId || String(topic).slice(9));
+        if (/^[0-9a-f-]{36}$/.test(live)) wnLive = live;
+        const cents = p.soldPriceCents != null ? p.soldPriceCents : bid.priceCents != null ? bid.priceCents : bid.price && bid.price.amount;
+        const status = ev === "payment_succeeded" ? "paid" : ev === "payment_failed" ? "payment_failed" : "awaiting_payment";
+        return [{
+          event_id: "B" + String(bid.id).replace(/[^\w]/g, "").slice(0, 60),
+          buyer: { id: String(u.id), username: u.username || null, display_name: u.username || null },
+          price: cents != null && isFinite(cents) ? Number(cents) / 100 : null,
+          title: p.title || p.name || null,
+          kind: "auction",
+          status,
+          livestream_id: wnLive,
+          order_id: p.orderId ? String(p.orderId) : null,
+          failed_note: ev === "payment_failed" ? String(payload.message || payload.error || "Payment failed").slice(0, 200) : null,
+        }];
+      },
       fromNode(node) { return []; },
     },
     TT: {
