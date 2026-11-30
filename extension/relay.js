@@ -76,7 +76,7 @@
 
   // ---- Reading: send each sale, and again when its payment status changes ----
   // What was already sent is kept for this tab, so a page reload doesn't send everything again.
-  const RANK = { awaiting_payment: 1, page_reader: 1, paid: 2, cancelled: 3 };
+  const RANK = { awaiting_payment: 1, page_reader: 1, payment_failed: 1.5, paid: 2, cancelled: 3 };
   const memKey = "__rpr_sent_" + P;
   let sent = {};
   try { sent = JSON.parse(sessionStorage.getItem(memKey) || "{}") || {}; } catch { sent = {}; }
