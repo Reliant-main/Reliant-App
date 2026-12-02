@@ -4,7 +4,7 @@
 // without a new version of the extension. DEFAULT_RULES is only used until the App answers.
 (function (root) {
   const DEFAULT_RULES = {
-    "version": 5,
+    "version": 6,
     "accept_profit_min": 2.5,
     "group_order": [
       "religious",
@@ -148,16 +148,22 @@
     },
     "boxes": {
       "picture_books": {
-        "label": "KIDS 0-6",
+        "label": "PICTURE BOOKS",
         "bg": "#6EC6F0",
         "fg": "#10261F",
-        "note": "Children's 0-2 to 0-4 (age 0-6)"
+        "note": "Children's 0-2 to 0-4 that aren't board books"
       },
       "young_readers": {
-        "label": "KIDS 6-11",
+        "label": "CHAPTER BOOKS",
         "bg": "#0E8C8C",
         "fg": "#FFFFFF",
-        "note": "Children's 0-5 to 0-7 (age 6-11)"
+        "note": "Children's 0-5 to 0-7 that aren't board books"
+      },
+      "board_books": {
+        "label": "BOARD BOOKS",
+        "bg": "#C3B1E1",
+        "fg": "#10261F",
+        "note": "Any children's book bound as a board book"
       },
       "young_teen": {
         "label": "TEEN 12-14",
@@ -215,7 +221,7 @@
       "0-5": "young_readers",
       "0-6": "young_readers",
       "0-7": "young_readers",
-      "0-9": "young_teen",
+      "0-9": "genre",
       "0-10": "genre",
       "0-11": "genre",
       "0-1": "scanner_choice",
@@ -299,7 +305,8 @@
       "sbyb": "stream",
       "accept": "accept"
     },
-    "category_share_min": 0.5
+    "category_share_min": 0.5,
+    "binding_boxes": [{ "box": "board_books", "words": ["board book", "board"], "bins_prefix": "0-" }]
   };
 
   const lc = (s) => String(s || "").toLowerCase();
@@ -363,6 +370,11 @@
   function streamBox(cm, R, g) {
     if (g.group === "religious") return { box: "religious", from: g.from };   // all religious → Religious
     const bin = normBin(cm && cm.cm_number);
+    // the binding decides first where a rule says so (e.g. any children's-bin book bound as a board book → BOARD BOOKS)
+    const binding = lc(cm && cm.binding);
+    const bb = binding && (R.binding_boxes || []).find((x) => (x.words || []).some((w) => binding.includes(lc(w)))
+      && (!x.bins_prefix || bin.startsWith(x.bins_prefix)));
+    if (bb) return { box: bb.box, from: "binding: " + cm.binding };
     const byBin = bin && R.bin_boxes ? R.bin_boxes[bin] : null;
     if (byBin && byBin !== "genre") return { box: byBin, from: "bin " + cm.cm_number };
     const data = (cm && cm.data) || {};

@@ -128,6 +128,7 @@ details.cust.buyer summary { list-style: none; } details.cust.buyer summary::-we
 details.cust.buyer .pk input { width: 18px; height: 18px; margin: 2px 0 0; cursor: pointer; }
 details.cust.buyer .act { text-align: right; }
 details.cust.buyer.isdone summary .t { color: var(--ink-2); }
+.msrp { display: inline-block; font: 700 11.5px var(--f-ui); color: #10261F; background: #FFB02E; border-radius: 999px; padding: 2px 9px; letter-spacing: .02em; }
 .donemark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--good); color: #0e1915; font: 800 12px var(--f-ui); vertical-align: 1px; }
 .btools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
 .btools .grow { flex: 1 1 0; }
@@ -471,7 +472,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       const ed = !!D.byId[g.showId].editable, live = g.lines.filter(l => l.status === "sold"), allCan = !live.length;
       const total = g.lines.reduce((a, l) => a + (+l.price || 0), 0);
       const main = `<tr${allCan ? ' style="opacity:.75"' : ""}><td class="num big">${g.sale != null ? esc(g.sale) : '<span class="a">–</span>'}${D.multi ? `<div class="a" style="font-weight:400">${esc(shortName(D.byId[g.showId]))}</div>` : ""}</td><td class="hide-sm a">${esc(g.time || "")}</td>
-        <td>${g.lines.map(l => `<div class="t${l.status === "canceled" ? " strike" : ""}">${esc(l.title)}</div><div class="a">${lineNote(l, ed)}</div>`).join("")}${g.lines[0].customer || g.lines[0].bnum != null ? `<div class="a">${cubChip(g.lines[0])} ${esc(orderTag(g.lines[0].customer, D.byId[g.showId], g.lines[0].bnum))}</div>` : ""}</td>
+        <td>${g.lines.map(l => `<div class="t${l.status === "canceled" ? " strike" : ""}">${esc(l.title)}</div><div class="a">${lineNote(l, ed)}</div>`).join("")}${g.lines.some(l => l.msrp && l.status === "sold") ? `<div><span class="msrp" title="The buyer paid over MSRP: include an MSRP giveaway">★ MSRP giveaway</span></div>` : ""}${g.lines[0].customer || g.lines[0].bnum != null ? `<div class="a">${cubChip(g.lines[0])} ${esc(orderTag(g.lines[0].customer, D.byId[g.showId], g.lines[0].bnum))}</div>` : ""}</td>
         <td class="num">${money(total)}</td><td></td></tr>`;
       const pickId = openSale.startsWith("l:") ? +openSale.slice(2) : null;
       if (!ed || pickId == null || !live.some(l => l.id === pickId)) return main;
@@ -536,7 +537,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
         const sh = showOf(l), ed = edOf(l), row = `<tr${l.status === "canceled" ? ' style="opacity:.7"' : ""}>
           <td><div class="t">${l.sale != null ? "Sale #" + esc(l.sale) : "No sale #"}</div><div class="a">${esc(stamp(l))}</div></td>
           <td>${l.status === "canceled" ? `<span class="pill bad">Canceled</span>${l.reason ? `<div class="a">${esc(l.reason)}</div>` : ""}` : `<span class="pill ok">Sold</span>`}</td>
-          <td><div class="t${l.status === "canceled" ? " strike" : ""}">${esc(l.title)}</div><div class="a">${esc([l.code && l.stock === "used" ? l.code : l.isbn, l.stock === "used" ? "used" : "", l.bundle ? "lot" : "", l.dmg ? "damaged copy" : ""].filter(Boolean).join(" · "))}</div></td>
+          <td><div class="t${l.status === "canceled" ? " strike" : ""}">${esc(l.title)}${l.msrp && l.status === "sold" ? ' <span class="msrp">★ MSRP giveaway</span>' : ""}</div><div class="a">${esc([l.code && l.stock === "used" ? l.code : l.isbn, l.stock === "used" ? "used" : "", l.bundle ? "lot" : "", l.dmg ? "damaged copy" : ""].filter(Boolean).join(" · "))}</div></td>
           <td class="num">${money(l.price)}</td>
           <td><div class="t">${cubChip(l)} ${esc(sh ? sh.name : "")}</div><div class="a">${esc([PLAT[sh && sh.plat] || "", l.bnum != null ? "Buyer #" + l.bnum : ""].filter(Boolean).join(" · "))}</div></td>
           <td class="num">${l.status === "sold" && ed ? `<button class="btn sm" type="button" data-c1="${l.id}">${pickId === l.id ? "Close" : "Cancel this book"}</button>` : l.status === "canceled" && ed && l.origin !== "cancel_tab" && (l.stock !== "used" || !sh.tab || l.ucid) ? `<button class="btn sm" type="button" data-undo="${l.id}">Undo</button>` : ""}</td></tr>`;
@@ -547,7 +548,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       const canDone = b.key !== "~" && live.length > 0 && !b.pend.length;
       return `<details class="cust buyer${b.done ? " isdone" : ""}"${open ? " open" : ""} data-bk="${esc(b.key)}"><summary>
           <span class="pk"><input type="checkbox" data-pick="${esc(b.key)}" aria-label="Select ${esc(b.name)} for packing lists"${picked.has(b.key) ? " checked" : ""}></span>
-          <span class="who">${b.done ? '<span class="donemark" title="Completed">✓</span> ' : ""}${[...new Set(live.map(l => l.cubby).filter(Boolean))].map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}<div class="a">First bought ${isFinite(b.first) ? esc(ago(b.first)) : "–"}${shows > 1 ? ` · ${int(shows)} shows` : ""}${b.gifts.length ? ` · ${int(b.gifts.length)} given` : ""}</div>${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? "" : "s"} need a book</span>` : ""}${b.done ? `<div class="a ok">Completed ${esc(ago(b.doneAt))}${b.doneBy ? " by " + esc(b.doneBy) : ""}</div>` : ""}</span>
+          <span class="who">${b.done ? '<span class="donemark" title="Completed">✓</span> ' : ""}${[...new Set(live.map(l => l.cubby).filter(Boolean))].map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}<div class="a">First bought ${isFinite(b.first) ? esc(ago(b.first)) : "–"}${shows > 1 ? ` · ${int(shows)} shows` : ""}${b.gifts.length ? ` · ${int(b.gifts.length)} given` : ""}</div>${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? "" : "s"} need a book</span>` : ""}${live.some(l => l.msrp) ? ` <span class="msrp" title="Paid over MSRP: include an MSRP giveaway">★ MSRP giveaway${live.filter(l => l.msrp).length > 1 ? " ×" + live.filter(l => l.msrp).length : ""}</span>` : ""}${b.done ? `<div class="a ok">Completed ${esc(ago(b.doneAt))}${b.doneBy ? " by " + esc(b.doneBy) : ""}</div>` : ""}</span>
           <span class="qty">${int(live.length)} book${live.length === 1 ? "" : "s"}${lines.length > live.length ? `<div class="a">${int(lines.length - live.length)} canceled</div>` : ""}</span>
           <span class="num tot">${money(total)}</span>
           <span class="act">${b.done ? `<button class="btn sm" type="button" data-undone="${esc(b.key)}">Not completed</button>` : canDone ? `<button class="btn sm pri" type="button" data-done="${esc(b.key)}">✓ Complete</button>` : ""}</span></summary>
@@ -752,7 +753,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
           <div class="cb">${cubs.length ? cubs.map(c => `<div class="cub">${esc(c)}</div>`).join("") : '<div class="s">No cubby</div>'}</div></div>
         <table class="meta"><tr><td><span class="s">Platform</span><br>${esc(plats.join(", ") || "–")}</td><td><span class="s">Buyer number</span><br>${esc(bnums.join(", ") || "–")}</td><td><span class="s">Show</span><br>${esc(shows.join(" + ") || "–")}</td><td><span class="s">Books</span><br>${int(lines.length)}${b.gifts.length ? ` + ${int(b.gifts.length)} free` : ""}</td></tr></table>
         <table class="items"><thead><tr><th class="bx">✓</th><th>Book</th><th>ISBN</th><th>Sale #</th><th class="r">Price</th></tr></thead><tbody>
-          ${lines.map(l => `<tr><td class="bx">☐</td><td><b>${esc(l.title)}</b>${l.author ? `<div class="s">${esc(l.author)}</div>` : ""}${l.stock === "used" ? '<div class="s">Used</div>' : ""}</td><td class="m">${esc(l.code && l.stock === "used" ? l.code : l.isbn)}</td><td class="m">${l.sale != null ? esc(l.sale) : "–"}</td><td class="r">${money(l.price)}</td></tr>`).join("")}${gifts}
+          ${lines.map(l => `<tr><td class="bx">☐</td><td><b>${esc(l.title)}</b>${l.author ? `<div class="s">${esc(l.author)}</div>` : ""}${l.stock === "used" ? '<div class="s">Used</div>' : ""}${l.msrp ? '<div class="ms">★ MSRP GIVEAWAY: add one</div>' : ""}</td><td class="m">${esc(l.code && l.stock === "used" ? l.code : l.isbn)}</td><td class="m">${l.sale != null ? esc(l.sale) : "–"}</td><td class="r">${money(l.price)}</td></tr>`).join("")}${gifts}
         </tbody><tfoot><tr><td></td><td colspan="3"><b>Total paid</b></td><td class="r"><b>${money(total)}</b></td></tr></tfoot></table>
         <div class="ft">Packed by ______________________ &nbsp; Date ____________ &nbsp; · &nbsp; Printed ${esc(now.toLocaleString())}</div>
       </section>`;
@@ -773,6 +774,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       .items tfoot td { border-top: 2px solid #000; border-bottom: 0; padding-top: 8px; }
       .bx { width: 26px; font-size: 14pt; text-align: center; } .m { font-family: "Courier New", monospace; font-size: 9.5pt; white-space: nowrap; } .r { text-align: right; white-space: nowrap; }
       .ft { margin-top: 18px; font-size: 9pt; }
+      .ms { font-weight: bold; font-size: 10pt; border: 2px solid #000; display: inline-block; padding: 1px 6px; margin-top: 3px; }
     </style></head><body>${list.map(page).join("")}</body></html>`;
     let f = $("printFrame");
     if (!f) { f = document.createElement("iframe"); f.id = "printFrame"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden"; document.body.appendChild(f); }
@@ -825,6 +827,14 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       <input type="search" class="inp" data-g="q" placeholder="" autocomplete="off" aria-label="Find the book">
       <ul class="results" data-g="res" hidden></ul>
       <div class="picked" data-g="pick" hidden></div>
+      <div data-g="typeWrap" hidden>
+        <button class="btn sm" type="button" data-g="typeIt">Not in used inventory? Type the book in</button>
+        <div class="fg" data-g="typeForm" hidden>
+          <label class="fl">Title<input data-g="tTitle" placeholder="Book title (or just scan the ISBN)"></label>
+          <label class="fl">ISBN<input data-g="tIsbn" placeholder="Optional" inputmode="numeric"></label>
+          <label class="fl">Came from<select data-g="tSrc"></select></label>
+        </div>
+      </div>
       <div class="fg">
         <label class="fl" data-g="qtyWrap">How many books<input type="number" data-g="qty" min="1" step="1" value="1"></label>
         <label class="fl" data-g="saleWrap">Went with sale #<select data-g="sale"></select></label>
@@ -863,12 +873,27 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       q("q").placeholder = isUsed() ? "Find the used copy: title, author or ISBN (or scan)" : "Find the book: title, author or ISBN (or scan)";
       q("whoL").textContent = t.who + (t.whoReq ? "" : " (optional)");
       q("evWrap").hidden = !t.event; q("saleWrap").hidden = !t.sale; q("qtyWrap").hidden = isUsed();
+      q("typeWrap").hidden = !isUsed(); if (!isUsed()) setTyped(false);
       if (t.sale) fillSales();
       if (!t.event) st.ev = null;
       fillCE();
     };
     root.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { st.type = b.dataset.type; applyType(); });
+    // used shows: a giveaway book that isn't in used inventory (any title or ISBN); its cost comes from where it came from
+    const SRC_KEY = "ful.giftSrc";
+    q("tSrc").innerHTML = (L && L.sources || []).map(x => `<option value="${esc(x.code)}">${esc(x.name)}${x.cost != null ? " · " + money(x.cost) + " a book" : ""}</option>`).join("");
+    if (ls.get(SRC_KEY)) q("tSrc").value = ls.get(SRC_KEY);
+    const typedOk = () => !!(q("tTitle").value.trim() || q("tIsbn").value.replace(/[^0-9xX]/g, "").length >= 10) && !!q("tSrc").value;
+    function setTyped(on, isbn) {
+      st.typed = on; q("typeForm").hidden = !on; q("typeIt").hidden = on;
+      if (on) { st.pick = null; q("pick").hidden = true; q("res").hidden = true; if (isbn) q("tIsbn").value = isbn; (isbn ? q("tTitle") : q("tTitle")).focus(); }
+      q("go").disabled = on ? !typedOk() : !st.pick;
+    }
+    q("typeIt").onclick = () => setTyped(true, /^[0-9xX-]{10,17}$/.test(q("q").value.trim()) ? q("q").value.trim() : "");
+    ["tTitle", "tIsbn", "tSrc"].forEach(k => q(k).addEventListener("input", () => { q("go").disabled = !typedOk(); }));
+    q("tSrc").addEventListener("change", () => { ls.set(SRC_KEY, q("tSrc").value); q("go").disabled = !typedOk(); });
     const pick = it => {
+      if (st.typed) setTyped(false);
       st.pick = it; q("res").hidden = true; q("q").value = ""; q("pick").hidden = false;
       q("pick").innerHTML = `<div class="grow"><div class="t">${esc(it.title)}</div><div class="a">${esc([it.author, it.isbn || it.code, it.source, it.onhand != null ? int(it.onhand) + " on hand" : ""].filter(Boolean).join(" · "))}</div></div><button class="btn sm" type="button">Change</button>`;
       q("pick").querySelector("button").onclick = () => { st.pick = null; q("pick").hidden = true; q("go").disabled = true; q("q").focus(); };
@@ -886,7 +911,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
         hits = error ? [] : data;
         q("res").hidden = false;
         q("res").innerHTML = hits.length ? hits.map((h, i) => `<li data-i="${i}"><span><span class="t">${esc(h.title)}</span><div class="m">${esc([h.author, h.isbn || h.code, h.source].filter(Boolean).join(" · "))}</div></span><span class="m">${h.onhand != null ? int(h.onhand) + " on hand" : ""}</span></li>`).join("")
-          : `<li><span class="m">${error ? esc(error.message) : used ? "No used copy in stock matches." : "No book matches."}</span></li>`;
+          : `<li><span class="m">${error ? esc(error.message) : used ? "No used copy in stock matches. Use “Type the book in” below." : "No book matches."}</span></li>`;
         if (hits.length === 1 && /^[0-9xX-]{10,17}$/.test(v)) pick(hits[0]);   // a scan picks the book straight away
       }, 220);
     });
@@ -894,7 +919,9 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     q("go").onclick = async () => {
       const t = GTYPES.find(x => x.name === st.type), it = st.pick, bad = m => { q("msg").innerHTML = `<span class="no">${esc(m)}</span>`; };
       const used = isUsed(), qty = used ? 1 : Math.round(+q("qty").value), who = q("who").value.trim(), ev = t.event ? q("ev").value.trim() : "", d = q("date").value;
-      if (!it) return bad("Pick the book first.");
+      const typed = used && st.typed;
+      if (!it && !typed) return bad("Pick the book first.");
+      if (typed && !typedOk()) return bad("Type the title or ISBN, and pick where the book came from.");
       if (!(qty > 0)) return bad("Enter how many books (1 or more).");
       if (t.whoReq && !who) return bad(`Enter the ${t.who.toLowerCase()}.`);
       if (t.event && !ev) return bad("Enter the event (birthday, graduation…).");
@@ -902,11 +929,15 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       q("go").disabled = true; q("msg").textContent = "Saving…";
       const note = [ev, q("note").value.trim()].filter(Boolean).join(" · "), sale = t.sale ? q("sale").value : "";
       const { error } = used
-        ? await sb().rpc("ful_used_giveaway_save", { p: { show: st.show, copy: it.copy, type: t.name, who, sale, note, date: d, ticket: pre ? pre.ticket : null } })
+        ? await sb().rpc("ful_used_giveaway_save", { p: typed
+            ? { show: st.show, title: q("tTitle").value.trim(), isbn: q("tIsbn").value.replace(/[^0-9xX]/g, ""), source: q("tSrc").value, type: t.name, who, sale, note, date: d, ticket: pre ? pre.ticket : null }
+            : { show: st.show, copy: it.copy, type: t.name, who, sale, note, date: d, ticket: pre ? pre.ticket : null } })
         : await sb().rpc("ful_giveaway_save", { p: { type: t.name, isbn: it.isbn, qty, show: st.show || null, sale, who, note, date: d, event: st.ev ? st.ev.id : null, ticket: pre ? pre.ticket : null } });
       if (error) { q("go").disabled = false; return bad("Not saved. " + error.message); }
       const done = st.ev;
-      q("msg").innerHTML = `<span class="ok">Saved: ${int(qty)} × ${esc(it.title)} (${esc(t.name.toLowerCase())}${who ? " · " + esc(who) : ""}).${done ? ` Ticked ${esc(done.user)}’s event done.` : ""}</span>`;
+      const savedTitle = typed ? (q("tTitle").value.trim() || "ISBN " + q("tIsbn").value.trim()) : it.title;
+      if (typed) { q("tTitle").value = ""; q("tIsbn").value = ""; setTyped(false); }
+      q("msg").innerHTML = `<span class="ok">Saved: ${int(qty)} × ${esc(savedTitle)} (${esc(t.name.toLowerCase())}${who ? " · " + esc(who) : ""}).${done ? ` Ticked ${esc(done.user)}’s event done.` : ""}</span>`;
       st.pick = null; st.ev = null; q("pick").hidden = true; q("qty").value = 1; if (!pre) q("who").value = ""; q("ev").value = ""; q("note").value = "";
       if (done) L.events = L.events.filter(x => x.id !== done.id);
       if (pre) openAssign = "";

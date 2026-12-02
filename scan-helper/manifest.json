@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Reliant Scan Helper",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "description": "Sits beside the CashMonkey scan screen. Sends books staff route to the front end into Reliant's used-book inventory. Read-only: never types into or changes CashMonkey.",
   "permissions": [
     "storage",

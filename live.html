@@ -385,6 +385,7 @@ body.tableMode .pl li.seen .t { opacity: .55; }
 .tb-grid .t1 { font-family: var(--f-text); font-size: 13px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-grid .bk .m button { font: 600 10px var(--f-ui); color: var(--paper-dim); background: transparent; border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; cursor: pointer; }
 .tb-grid .rprev { color: var(--warn-ink); font-weight: 600; }
+.tb-grid .sno { flex: 0 0 auto; font: 700 11px var(--f-ui); color: var(--ink, #0e1915); background: var(--gilt); border-radius: 4px; padding: 0 5px; margin-right: 4px; }
 .tbflag { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 5px; background: var(--cloth-2); color: var(--paper-dim); cursor: pointer; flex: none; }
 .tbflag svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 .tbflag:hover { color: var(--gilt); border-color: var(--gilt); }
@@ -500,7 +501,10 @@ body:not(.mode-display) .tvgrid { display: none !important; }
   padding-right: 3.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvcard .tg { display: flex; flex-wrap: wrap; gap: .4em .5em; overflow: hidden; letter-spacing: .1em; }
 .tvcard .tg span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--gilt); border-radius: 999px; padding: .15em .7em .1em; }
-.tvcard .sr { font-family: var(--f-text); font-style: italic; font-size: clamp(12px, var(--srs, 1.6vw), 38px); color: var(--gilt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvcard .sr { font-family: var(--f-text); font-style: italic; font-size: clamp(12px, var(--srs, 1.6vw), 38px); color: var(--gilt); display: flex; align-items: baseline; gap: .45em; min-width: 0; white-space: nowrap; }
+.tvcard .sr .sn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the series number never shrinks or gets cut off */
+.tvcard .sr .no { flex: 0 0 auto; font-style: normal; font-weight: 700; color: var(--paper); border: 1px solid var(--gilt); border-radius: .4em; padding: 0 .35em; }
 .tvcard.pair .sr { font-size: clamp(11px, calc(var(--srs, 1.6vw) * .8), 30px); }
 .tvcard .tp, .tvcard .bl { display: none; }
 .tvgrid.more .tvcard .tp { display: flex; flex-wrap: wrap; gap: .4em .5em; }
@@ -686,7 +690,7 @@ body.usedShow.speedOn .speedflag { display: block; }
 .utag.sp { border-color: #c25a1c; color: #f08a4b; }
 /* last show: where a used stream book goes when it doesn't sell */
 .lctag { font: 600 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; border-radius: 4px; padding: 1px 5px; margin-right: 4px; white-space: nowrap; }
-.lctag.be { color: var(--on-accent); background: var(--gilt); }
+.lctag.be { color: #062b12; background: #22e05a; box-shadow: 0 0 0 1px #0d7a2f, 0 0 8px rgba(34, 224, 90, .55); font-weight: 800; }   /* BE ACCEPT: loud green */
 .lctag.sbyb { color: #2b1d08; background: #e3c86a; }
 .lctag.last { color: #fff; background: #8a3a2c; }
 .lcwhere { font: 600 12px var(--f-mono); color: var(--gilt); }
@@ -742,6 +746,7 @@ body.tableMode #btnRej, body.tableMode .rejbar { display: none !important; }
 .slist .acts { display: flex; gap: 4px; }
 .slist .acts .btn { padding: 4px 8px; font-size: 12px; }
 .slist li.rej .ttl, .slist li.rej .pr { text-decoration: line-through; opacity: .5; }
+.slist .msrptag { display: inline-block; padding: 0 6px; border-radius: 6px; font: 700 10.5px var(--f-ui); color: #10261F; background: #FFB02E; margin-right: 4px; }
 .slist li.unsynced { box-shadow: inset 3px 0 0 #d9573b; }
 .slist .edit { grid-column: 3 / -1; display: flex; gap: 6px; align-items: center; }
 .slist .edit input { background: var(--cloth); color: var(--paper); border: 1px solid var(--gilt); border-radius: 5px; padding: 5px 8px; font: 14px var(--f-mono); min-width: 0; flex: 1; }
@@ -958,7 +963,7 @@ body.mode-display #btnHome2 { display: none !important; }
     <div class="showpill">
       <span class="name off" id="showName">No show running</span>
       <button class="btn primary" id="btnStartShow" type="button">Start show</button>
-      <button class="btn" id="btnPlatform" type="button" hidden>Change platform</button>
+      <button class="btn" id="btnPlatform" type="button" hidden title="Change the platform or the starting cubby">Platform / cubby</button>
       <button class="btn warn" id="btnEndShow" type="button" hidden>End show</button>
       <button class="btn" id="btnExport" type="button" data-hide="export">Export shows</button>
     </div>
@@ -1136,9 +1141,8 @@ body.mode-display #btnHome2 { display: none !important; }
 <div class="modal" id="showModal" hidden>
   <div class="card" role="dialog" aria-labelledby="showModalTitle">
     <h2 id="showModalTitle">Start a show</h2>
-    <div class="radios" id="realRadios">
-      <label><input type="radio" name="real" value="real"> <span id="realLbl">Real show</span></label>
-      <label><input type="radio" name="real" value="practice"> Practice</label>
+    <div class="radios" id="realRadios" hidden>
+      <label><input type="radio" name="real" value="real" checked> <span id="realLbl">Real show</span></label>
     </div>
     <div class="radios three" id="kindRadios">
       <label><input type="radio" name="kind" value="new"> New books</label>
@@ -1151,6 +1155,7 @@ body.mode-display #btnHome2 { display: none !important; }
       <label><input type="radio" name="plat" value="EB"> EB (eBay)</label>
     </div>
     <div class="fld"><label for="showDate">Show date</label><input id="showDate" type="date"></div>
+    <div class="fld"><label for="showCubby">Starting cubby</label><input id="showCubby" placeholder="e.g. A28" maxlength="4" autocomplete="off" style="text-transform:uppercase"><span class="sub" id="cubbyHelp">Buyer #1's lot goes here, buyer #2 in the next cubby, and so on. You can change it later with the Platform / cubby button.</span></div>
     <p class="sub" id="showModalSub"></p>
     <div class="qrow"><button class="btn primary" id="showGo" type="button">Start show</button><button class="btn" id="showCancel" type="button">Cancel</button></div>
     <span class="msg" id="showErr"></span>
@@ -1470,6 +1475,16 @@ body.mode-display #btnHome2 { display: none !important; }
       ? { main: m[1].trim(), series: m[2].trim().replace(/\bBk\.?\s*/gi, "Book ").replace(/\bVol\.\s*/gi, "Volume ") }
       : { main: String(t || ""), series: "" };
   }
+  // The number in a series ("Book 2", "Book 1-3", "Volume 4") from the series column, else from the title, so it can be shown on its own and never cut off
+  function seriesNum(title, seriesNo) {
+    const sn = String(seriesNo || "").trim();
+    if (/^[\d.]+(\s*[-–&]\s*[\d.]+)?$/.test(sn)) return "Book " + sn;
+    if (sn && /\d/.test(sn)) return sn.replace(/\bBk\.?\s*/gi, "Book ");
+    const m = splitTitle(title).series.match(/(?:\b(?:Book|Volume|Part)|#)\s*[\d.]+(\s*[-–&]\s*[\d.]+)?/i);
+    return m ? m[0].replace(/^#\s*/, "Book ") : "";
+  }
+  // the series name without its number ("The Empyrean, Book 1" → "The Empyrean")
+  const seriesName = t => splitTitle(t).series.replace(/[,;:\s]*(?:\b(?:Book|Volume|Part)|#)\s*[\d.]+(\s*[-–&]\s*[\d.]+)?/i, "").replace(/[,;\s]+$/, "").trim();
   // "Jones, Stephen Graham" -> "Stephen Graham Jones"; "de la Cruz, Melissa" -> "Melissa de la Cruz";
   // two names like "Tessa Gratton, Justina Ireland" stay as written
   function fixAuthor(a) {
@@ -2891,6 +2906,7 @@ body.mode-display #btnHome2 { display: none !important; }
       return { title: tt.main || ("ISBN " + (it.isbn || "")), author: fixAuthor((b ? b.author : it.author) || ""),
         gr: b ? b.goodreads : (it.gr || ""), spice: b ? b.spice : "", genre: b ? (genreList(b)[0] || "") : "",
         genres: b ? genreList(b).slice(0, 2) : [], series: [tt.series, snText].filter(Boolean).join(" · "),
+        sno: seriesNum(b ? b.title : it.title, sn), sname: seriesName(b ? b.title : it.title),
         tropes: b ? tropeList(b).slice(0, 3) : [], blurb: b ? String(b.description || "").trim() : "" };
     }) }));
   }
@@ -2965,7 +2981,7 @@ body.mode-display #btnHome2 { display: none !important; }
         const grs = isNaN(g) ? "" : `<span class="grs"><b>★</b>${Math.max(0, Math.min(5, g)).toFixed(2)}</span>`;
         const gs = [...new Set((Array.isArray(b.genres) && b.genres.length ? b.genres : (b.genre ? [b.genre] : [])).map(shortGenre))];
         const tps = Array.isArray(b.tropes) ? b.tropes : [];
-        return `<div class="bk">${gs.length ? `<div class="tg">${gs.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}<div class="tt">${esc(b.title)}</div>${b.series ? `<div class="sr">${esc(b.series)}</div>` : ""}${b.author ? `<div class="au">by ${esc(b.author)}</div>` : ""}${grs || b.spice ? `<div class="sc">${grs}${tvSpice(b.spice)}</div>` : ""}${tps.length ? `<div class="tp">${tps.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${b.blurb ? `<p class="bl">${esc(b.blurb)}</p>` : ""}</div>`;
+        return `<div class="bk">${gs.length ? `<div class="tg">${gs.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}<div class="tt">${esc(b.title)}</div>${b.sno ? `<div class="sr">${b.sname ? `<span class="sn">${esc(b.sname)}</span>` : ""}<b class="no">${esc(b.sno)}</b></div>` : b.series ? `<div class="sr"><span class="sn">${esc(b.series)}</span></div>` : ""}${b.author ? `<div class="au">by ${esc(b.author)}</div>` : ""}${grs || b.spice ? `<div class="sc">${grs}${tvSpice(b.spice)}</div>` : ""}${tps.length ? `<div class="tp">${tps.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${b.blurb ? `<p class="bl">${esc(b.blurb)}</p>` : ""}</div>`;
       };
       return `<div class="tvcard${bks.length > 1 ? " pair" : ""}"><span class="ln">${l.n}</span>${bks.map(one).join("")}</div>`;
     }).join("");
@@ -3193,7 +3209,7 @@ body.mode-display #btnHome2 { display: none !important; }
   }
   function drawShow() {
     const on = !!S.show;
-    $("showName").innerHTML = on ? esc((SFX ? "Studio " + STUDIO + " · " : "") + S.show.sourceTab + (S.show.kind === "used" ? " · Used" : S.show.kind === "vintage" ? " · Vintage" : "")) + (S.show.real ? `<span class="rehTag realTag">${/^TEST/.test(S.show.sourceTab) ? "Test · saving" : "Saving"}</span>` : '<span class="rehTag">Practice</span>') : "No show running";
+    $("showName").innerHTML = on ? esc((SFX ? "Studio " + STUDIO + " · " : "") + S.show.sourceTab + (S.show.kind === "used" ? " · Used" : S.show.kind === "vintage" ? " · Vintage" : "") + (S.show.cubbyStart ? " · Cubbies from " + S.show.cubbyStart : "")) + (S.show.real ? `<span class="rehTag realTag">${/^TEST/.test(S.show.sourceTab) ? "Test · saving" : "Saving"}</span>` : '<span class="rehTag">Practice</span>') : "No show running";
     document.body.classList.toggle("usedShow", on && isUsedKind(S.show.kind));
     if (on && isUsedKind(S.show.kind)) { if (saleMode === "table") setSaleMode("single"); loadUsedSources(); drawUsedBar(); }
     else document.body.classList.remove("speedOn");
@@ -3211,20 +3227,38 @@ body.mode-display #btnHome2 { display: none !important; }
   let platMode = "start";
   function openShowModal(mode) {
     platMode = mode;
-    $("showModalTitle").textContent = mode === "start" ? "Start a show" : "Change platform";
-    $("showGo").textContent = mode === "start" ? "Start show" : "Change platform";
+    $("showModalTitle").textContent = mode === "start" ? "Start a show" : "Change platform or starting cubby";
+    $("showGo").textContent = mode === "start" ? "Start show" : "Save";
+    $("showCubby").value = mode === "start" ? "" : (S.show.cubbyStart || "");
+    loadCubbySections();
     $("showDate").value = mode === "start" ? todayISO() : S.show.date;
     $("showDate").closest(".fld").hidden = mode !== "start";
     document.querySelectorAll('#platRadios input').forEach(r => r.checked = mode !== "start" && r.value === S.show.platform);
-    $("kindRadios").hidden = mode !== "start"; $("realRadios").hidden = mode !== "start";
+    $("kindRadios").hidden = mode !== "start"; $("realRadios").hidden = true;   // no practice shows: every show is real
     $("realLbl").textContent = S.live ? "Real show" : "Real show (TEST until switch day)";
-    document.querySelectorAll('#realRadios input').forEach(r => r.checked = r.value === (store.get("spotlight.lastReal") === "practice" ? "practice" : "real"));
+    document.querySelectorAll('#realRadios input').forEach(r => r.checked = r.value === "real");
     document.querySelectorAll('#realRadios input').forEach(r => r.onchange = drawStartSub);
     const lastKind = ["used", "vintage"].includes(store.get("spotlight.lastKind")) ? store.get("spotlight.lastKind") : "new";
     document.querySelectorAll('#kindRadios input').forEach(r => r.checked = r.value === lastKind);
-    if (mode === "start") drawStartSub(); else $("showModalSub").textContent = `Every sale in this show will be relabeled. Currently ${S.show.platform}.`;
+    if (mode === "start") drawStartSub(); else $("showModalSub").textContent = `Changing the platform relabels every sale in this show. Currently ${S.show.platform}${S.show.cubbyStart ? ", cubbies from " + S.show.cubbyStart : ""}.`;
     $("showErr").textContent = "";
     $("showModal").hidden = false;
+  }
+  // cubby sections (A 180, B 180, C 120…) so a typo like A250 is caught before the show starts
+  let cubbySecs = null;
+  async function loadCubbySections() {
+    if (cubbySecs || !window.RELIANT || !window.RELIANT.sb) return;
+    try { const { data } = await window.RELIANT.sb.from("cubby_sections").select("letter,size").order("position"); if (data && data.length) cubbySecs = data; } catch {}
+  }
+  function cubbyCheck(v) {   // "" = none; returns { ok, val, msg }
+    const t = String(v || "").trim().toUpperCase();
+    if (!t) return { ok: true, val: "" };
+    const m = /^([A-Z])\s*-?\s*(\d{1,3})$/.exec(t);
+    if (!m) return { ok: false, msg: "Type the starting cubby as a letter and number, like A28." };
+    const sec = cubbySecs && cubbySecs.find(x => x.letter === m[1]);
+    if (cubbySecs && !sec) return { ok: false, msg: `There's no cubby section ${m[1]}. Sections: ${cubbySecs.map(x => x.letter).join(", ")}.` };
+    if (sec && (+m[2] < 1 || +m[2] > sec.size)) return { ok: false, msg: `Section ${m[1]} runs from ${m[1]}1 to ${m[1]}${sec.size}.` };
+    return { ok: true, val: m[1] + (+m[2]) };
   }
   function drawStartSub() {
     const real = document.querySelector('#realRadios input:checked')?.value !== "practice";
@@ -3238,12 +3272,14 @@ body.mode-display #btnHome2 { display: none !important; }
   $("showGo").onclick = async () => {
     const plat = document.querySelector('#platRadios input:checked')?.value;
     if (!plat) { $("showErr").textContent = "Pick TT, WN or EB."; return; }
+    const cub = cubbyCheck($("showCubby").value);
+    if (!cub.ok) { $("showErr").textContent = cub.msg; $("showCubby").focus(); return; }
     if (platMode === "start") {
       const iso = $("showDate").value || todayISO();
       const kindPick = document.querySelector('#kindRadios input:checked')?.value, kind = kindPick === "used" || kindPick === "vintage" ? kindPick : "new";
       store.set("spotlight.lastKind", kind);
-      const real = document.querySelector('#realRadios input:checked')?.value !== "practice";
-      store.set("spotlight.lastReal", real ? "real" : "practice");
+      const real = true;   // practice shows were removed
+      store.set("spotlight.lastReal", "real");
       if (real && !S.db) { $("showErr").textContent = "A real show needs the online show storage, which isn't available in this window. Reload the page and try again."; return; }
       const id = `${iso}-${plat}-${Date.now().toString(36)}`;
       $("showGo").disabled = true; $("showErr").textContent = "Naming the show…";
@@ -3253,20 +3289,24 @@ body.mode-display #btnHome2 { display: none !important; }
         else name = await nextShowName(iso);
       } catch (err) { $("showErr").textContent = "Couldn't name the show: " + (err && err.message || err) + ". Check the connection and try again."; return; }
       finally { $("showGo").disabled = false; if ($("showErr").textContent === "Naming the show…") $("showErr").textContent = ""; }
-      const show = { id, date: iso, platform: plat, sourceTab: name, kind, speed: false, real, rehearsal: !real, studio: SFX ? String(STUDIO) : "", startedAt: Date.now(), endedAt: null, exportedAt: null };
+      const show = { id, date: iso, platform: plat, sourceTab: name, kind, speed: false, real, rehearsal: !real, studio: SFX ? String(STUDIO) : "", startedAt: Date.now(), endedAt: null, exportedAt: null, cubbyStart: cub.val };
       try {
         if (S.db) { await S.db.doc("shows/" + id).set(show); await S.db.doc("meta/current" + SFX).set({ showId: id }); }
         else store.set("spotlight.currentShow", id);
       } catch { $("showErr").textContent = "Couldn't start the show. Check the connection and try again."; return; }
       S.show = show; S.sales = []; S.reqs = []; S.dmgs = []; backup(); subscribe();
       $("showModal").hidden = true; drawShow(); drawSales(); drawReqs();
-      $("saleScan").focus(); toast(`Show started: ${show.sourceTab}`);
+      $("saleScan").focus(); toast(`Show started: ${show.sourceTab}${cub.val ? " · cubbies from " + cub.val : ""}`);
       TSX.cur = null; TSX.sales = []; TSX.done.clear(); TSX.chanShow = null; tsEnsureSince(); tsRefresh();
     } else {
-      if (plat === S.show.platform) { $("showModal").hidden = true; return; }
-      const upd = { platform: plat, sourceTab: isNumbered(S.show.sourceTab) ? S.show.sourceTab : tabName(S.show.date, plat) };
+      const platChanged = plat !== S.show.platform, cubChanged = cub.val !== (S.show.cubbyStart || "");
+      if (!platChanged && !cubChanged) { $("showModal").hidden = true; return; }
+      const upd = {};
+      if (platChanged) Object.assign(upd, { platform: plat, sourceTab: isNumbered(S.show.sourceTab) ? S.show.sourceTab : tabName(S.show.date, plat) });
+      if (cubChanged) upd.cubbyStart = cub.val;
       try { if (S.db) await S.db.doc("shows/" + S.show.id).update(upd); } catch { $("showErr").textContent = "Couldn't change it. Try again."; return; }
-      Object.assign(S.show, upd); backup(); $("showModal").hidden = true; drawShow(); toast(`Platform changed to ${plat}`);
+      Object.assign(S.show, upd); backup(); $("showModal").hidden = true; drawShow();
+      toast([platChanged ? `Platform changed to ${plat}` : "", cubChanged ? (cub.val ? `Cubbies now start at ${cub.val}` : "Starting cubby cleared") : ""].filter(Boolean).join(" · "));
     }
   };
   $("btnEndShow").onclick = () => {
@@ -3306,6 +3346,7 @@ body.mode-display #btnHome2 { display: none !important; }
     else { const tv = tvItem(); S.bundle = S.pending ? S.pending.slice() : (tv ? [tv] : []); S.pending = null; drawPendingLine(); }
     updateBundleBtn(); $(S.bundle && S.bundle.length && S.bundle[0].eid != null ? "salePrice" : "saleScan").focus();
   };
+  function itemNo(it) { const b = bookByIsbn(it.isbn), n = seriesNum(b ? b.title : it.title, b ? b.seriesNo : ""); return n ? `<b class="sno">${esc(n)}</b> ` : ""; }
   function itemLabel(it) { return it.found ? splitTitle(it.title).main : `ISBN ${it.isbn}${it.used ? "" : " (not in sheet)"}`; }
   // ---- selling straight from the playlist: the book on the TV is the default book for a price ----
   const itemOfBook = b => ({ isbn: b.isbn || digits(b.sku || ""), title: b.title || "", author: b.author || "", gr: b.goodreads || "", cost: costOf(b), found: true });
@@ -3554,8 +3595,8 @@ body.mode-display #btnHome2 { display: none !important; }
       const tv = l.books.some(it => it.eid != null && it.eid === curId);
       const fb = (it, j) => { const on = flagActive(it.isbn); return `<button type="button" class="tbflag${on ? " on" : ""}" data-ta="flag" data-j="${j}" title="${on ? "Already flagged · flag again" : "Flag this book for a problem"}" aria-label="${on ? "Flagged. Flag again" : "Flag this book"}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5v13" /><path class="fl" d="M3.5 2.5h8.2l-1.9 3 1.9 3H3.5z" /></svg></button>`; };
       const lines = l.books.map((it, j) => multi
-        ? `<span class="bk"><span class="t1">${esc(itemLabel(it))}</span><span class="m">${rPrev(it)}${esc(it.pos ? "#" + it.pos : "")}${it.eid != null ? ` <button type="button" data-ta="tv" data-j="${j}">TV</button>` : ""} <button type="button" data-ta="dmg" data-j="${j}" title="This copy is damaged">Dmg</button>${fb(it, j)}</span></span>`
-        : `${fb(it, j)}<span class="t">${esc(itemLabel(it))}</span><span class="m">${rPrev(it)}${esc([it.pos ? "#" + it.pos : "", fixAuthor(it.author || "")].filter(Boolean).join(" · "))}</span>`).join("");
+        ? `<span class="bk"><span class="t1">${esc(itemLabel(it))}</span><span class="m">${itemNo(it)}${rPrev(it)}${esc(it.pos ? "#" + it.pos : "")}${it.eid != null ? ` <button type="button" data-ta="tv" data-j="${j}">TV</button>` : ""} <button type="button" data-ta="dmg" data-j="${j}" title="This copy is damaged">Dmg</button>${fb(it, j)}</span></span>`
+        : `${fb(it, j)}<span class="t">${esc(itemLabel(it))}</span><span class="m">${itemNo(it)}${rPrev(it)}${esc([it.pos ? "#" + it.pos : "", fixAuthor(it.author || "")].filter(Boolean).join(" · "))}</span>`).join("");
       const acts = `${!multi && l.books[0].eid != null ? `<button type="button" data-ta="tv" data-j="0">TV</button>` : ""}${multi ? `<button type="button" data-ta="split" title="Make each book its own lot">Split</button>` : `<button type="button" data-ta="dmg" data-j="0" title="This copy is damaged">Dmg</button>`}<button type="button" data-ta="rm" title="Take off the table without logging">✕</button>`;
       return `<li data-k="${i}" class="${T.sel.has(i) ? "sel" : ""} ${tv ? "ontv" : ""} ${multi ? "multi" : ""}"><span class="k">${i + 1}</span>${multi ? `<span class="lotlbl">Lot of ${l.books.length}</span>` : ""}${lines}<span class="tbacts">${acts}</span></li>`;
     }).join("");
@@ -4183,7 +4224,8 @@ body.mode-display #btnHome2 { display: none !important; }
     if (!TSX.on || !S.show || !S.show.tsShow) return [];
     const since = (S.show.tsSince || 0) - 5000;
     const mine = new Set(S.sales.filter(x => x.ts).map(x => x.ts.sale));
-    return TSX.sales.filter(x => !x.spotlight_state && !TSX.done.has(x.id) && !mine.has(x.id) && (x.status || "") !== "cancelled" && Date.parse(x.received_at) >= since);
+    // giveaways aren't asked about during the show: the Ticket System keeps who won, and the book is assigned after the show in Fulfillment
+    return TSX.sales.filter(x => x.transaction_type !== "giveaway" && !x.spotlight_state && !TSX.done.has(x.id) && !mine.has(x.id) && (x.status || "") !== "cancelled" && Date.parse(x.received_at) >= since);
   }
   async function tsRpc(fn, args) {
     const sb = tsSb(); if (!sb) return { error: { message: "offline" } };
@@ -4362,8 +4404,8 @@ body.mode-display #btnHome2 { display: none !important; }
       const per = items.length > 1 && !s.noSale ? splitCents(Math.round(s.total * 100), items.length).map(c => money(c / 100)) : null;
       const tsTag = s.ts ? `<span class="tstag" title="From the Ticket System${s.ts.user ? ": " + esc(s.ts.user) : ""}${s.ts.gift ? " · giveaway, saved to Fulfillment giveaways" : ""}${s.ts.unsynced ? " · not yet sent to the Ticket System" : ""}">${s.ts.gift ? "GIVEAWAY · " : ""}Buyer ${esc(String(s.ts.buyer ?? "?"))}${s.ts.unsynced ? " ⚠" : ""}</span>` : "";
       const ttl = tsTag + (items.length > 1
-        ? `${items[0].round ? `<span class="pos">Rnd ${items[0].round}</span>` : ""}<b>${s.noSale ? "Lot" : "Bundle"} of ${items.length}</b><span class="sub">${s.dmg ? `<span class="dmgtag">Damaged copies</span> ` : ""}${items.map((it, i) => `${esc((it.pos ? "#" + it.pos + " " : "") + itemLabel(it))}${per ? " " + per[i] : ""}`).join(" · ")}</span>`
-        : `${items[0] && items[0].round ? `<span class="pos">Rnd ${items[0].round}</span>` : ""}${items[0] && items[0].pos ? `<span class="pos">#${items[0].pos}</span>` : ""}<span class="${items[0] && !items[0].found && !items[0].used ? "miss" : ""}">${esc(itemLabel(items[0] || {}))}</span><span class="sub">${s.dmg ? `<span class="dmgtag">Damaged copy</span> ` : ""}${esc([fixAuthor(items[0]?.author || ""), items[0]?.isbn].filter(Boolean).join(" · "))}${s.note ? " · " + esc(s.note) : ""}${items[0] && items[0].used ? usedTags(items[0]) : ""}${isUsedShow() && items[0] && lcChip(lcCode(items[0].isbn)) ? " " + lcChip(lcCode(items[0].isbn)) : ""}</span>`);
+        ? `${items[0].round ? `<span class="pos">Rnd ${items[0].round}</span>` : ""}<b>${s.noSale ? "Lot" : "Bundle"} of ${items.length}</b><span class="sub">${s.msrp ? `<span class="dmgtag msrptag">MSRP giveaway</span> ` : ""}${s.dmg ? `<span class="dmgtag">Damaged copies</span> ` : ""}${items.map((it, i) => `${esc((it.pos ? "#" + it.pos + " " : "") + itemLabel(it))}${per ? " " + per[i] : ""}`).join(" · ")}</span>`
+        : `${items[0] && items[0].round ? `<span class="pos">Rnd ${items[0].round}</span>` : ""}${items[0] && items[0].pos ? `<span class="pos">#${items[0].pos}</span>` : ""}<span class="${items[0] && !items[0].found && !items[0].used ? "miss" : ""}">${esc(itemLabel(items[0] || {}))}</span><span class="sub">${s.msrp ? `<span class="dmgtag msrptag">MSRP giveaway</span> ` : ""}${s.dmg ? `<span class="dmgtag">Damaged copy</span> ` : ""}${esc([fixAuthor(items[0]?.author || ""), items[0]?.isbn].filter(Boolean).join(" · "))}${s.note ? " · " + esc(s.note) : ""}${items[0] && items[0].used ? usedTags(items[0]) : ""}${isUsedShow() && items[0] && lcChip(lcCode(items[0].isbn)) ? " " + lcChip(lcCode(items[0].isbn)) : ""}</span>`);
       if (S.editing && S.editing.id === s.id) {
         return `<li data-id="${esc(s.id)}"><span class="n">#${n}</span><span class="tm">${timeOf(s.loggedAt)}</span><span class="ttl">${ttl}</span><span></span><span></span>
           <div class="edit"><input id="editInput" value="${esc(S.editing.kind === "price" ? (s.noSale ? "R" : String(s.total)) : (s.note || ""))}" placeholder="${S.editing.kind === "price" ? "New price or R" : "Note"}" aria-label="${S.editing.kind === "price" ? "New price" : "Note"}"><button class="btn primary" type="button" data-a="save">Save</button><button class="btn" type="button" data-a="cancel">Cancel</button></div></li>`;
@@ -4371,7 +4413,7 @@ body.mode-display #btnHome2 { display: none !important; }
       const del = S.delArm === s.id ? "Confirm delete" : "Delete";
       return `<li data-id="${esc(s.id)}" class="${s.noSale ? "nosale" : s.rejected ? "rej" : ""} ${s.unsynced ? "unsynced" : ""}"><span class="n">#${n}</span><span class="tm">${timeOf(s.loggedAt)}</span><span class="ttl">${ttl}</span>
         <span class="pr">${s.noSale ? "R<small>no sale</small>" : money(s.total) + (per ? `<small>${money(s.total / items.length)}/book</small>` : "")}</span>
-        <span class="acts">${s.unsynced ? "" : `<button class="btn" type="button" data-a="price">Price</button><button class="btn" type="button" data-a="note">Note</button>${s.noSale || isUsedShow() ? "" : `<button class="btn${s.dmg ? " on" : ""}" type="button" data-a="dmg" title="This sale was a damaged copy (sold at a lower price)">Damaged</button>`}${(items[0] && items[0].round) ? `<button class="btn" type="button" data-a="ret" title="Remove this sale and put the book(s) back on the table">Back to table</button>` : ""}${s.noSale && isUsedShow() && items.length === 1 && lcOf(lcCode(items[0].isbn)) && lcOf(lcCode(items[0].isbn)).on_hand ? `<button class="btn${lcOf(lcCode(items[0].isbn)).last ? " on" : ""}" type="button" data-a="last" title="Mark this book's last showing">${lcOf(lcCode(items[0].isbn)).last ? "Last show ✓" : "Last show"}</button>` : ""}${s.noSale ? "" : `<button class="btn" type="button" data-a="rej">${s.rejected ? "Un-reject" : "Reject"}</button>`}<button class="btn warn" type="button" data-a="del">${del}</button>`}</span></li>`;
+        <span class="acts">${s.unsynced ? "" : `<button class="btn" type="button" data-a="price">Price</button><button class="btn" type="button" data-a="note">Note</button>${s.noSale || isUsedShow() ? "" : `<button class="btn${s.dmg ? " on" : ""}" type="button" data-a="dmg" title="This sale was a damaged copy (sold at a lower price)">Damaged</button>`}${s.noSale ? "" : `<button class="btn${s.msrp ? " on" : ""}" type="button" data-a="msrp" title="The buyer paid more than this book's MSRP: they get an MSRP giveaway (Fulfillment shows it)">${s.msrp ? "MSRP ✓" : "MSRP"}</button>`}${(items[0] && items[0].round) ? `<button class="btn" type="button" data-a="ret" title="Remove this sale and put the book(s) back on the table">Back to table</button>` : ""}${s.noSale && isUsedShow() && items.length === 1 && lcOf(lcCode(items[0].isbn)) && lcOf(lcCode(items[0].isbn)).on_hand ? `<button class="btn${lcOf(lcCode(items[0].isbn)).last ? " on" : ""}" type="button" data-a="last" title="Mark this book's last showing">${lcOf(lcCode(items[0].isbn)).last ? "Last show ✓" : "Last show"}</button>` : ""}${s.noSale ? "" : `<button class="btn" type="button" data-a="rej">${s.rejected ? "Un-reject" : "Reject"}</button>`}<button class="btn warn" type="button" data-a="del">${del}</button>`}</span></li>`;
     }).join("");
     const ei = $("editInput"); if (ei) { ei.focus(); ei.select(); }
   }
@@ -4386,6 +4428,7 @@ body.mode-display #btnHome2 { display: none !important; }
     else if (a === "save") commitEdit(s);
     else if (a === "rej") updateSale(s, { rejected: !s.rejected });
     else if (a === "dmg") { const was = !!s.dmg; updateSale(s, { dmg: !was }); toast(was ? "No longer marked as a damaged copy" : "Marked as a damaged copy"); }
+    else if (a === "msrp") { const was = !!s.msrp; updateSale(s, { msrp: !was }); toast(was ? "MSRP giveaway removed" : "MSRP giveaway: Fulfillment will flag this buyer's book"); }
     else if (a === "ret") returnToTable(s);
     else if (a === "del") {
       if (S.delArm === id) { S.delArm = null; clearTimeout(delT); deleteSale(s); }
