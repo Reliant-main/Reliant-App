@@ -72,14 +72,14 @@
     {
       "id": "scan-helper",
       "name": "Reliant Scan Helper",
-      "version": "0.6.6",
+      "version": "0.6.7",
       "kind": "chrome",
       "file": "scan-helper/reliant-scan-helper.zip",
       "where": "The CashMonkey scanning computers (Scanning station 1 and 2) in Chrome.",
       "what": "Reads each CashMonkey scan, shows the colored station banner, and adds stream and accept books to inventory.",
       "updates": "Its banner rules come from the App every 20 minutes, so most changes need no download. Chrome can't update the helper itself yet; its menu says “Update available” when there's a newer one, then follow the update steps.",
       "changes": [
-        "0.6.6 (Nov 25): shows its version and “Update available” in its menu.",
+        "0.6.7 (Dec 2): kids books go to BOARD BOOKS (board-book binding), PICTURE BOOKS or CHAPTER BOOKS; teen books go by genre.", "0.6.6 (Nov 25): shows its version and “Update available” in its menu.",
         "0.6.5: the version in use on Nov 25.",
         "0.6.3 (Nov 20): Amazon sticker barcodes; Show this computer's code."
       ],
