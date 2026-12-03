@@ -223,7 +223,8 @@ tr:last-child td { border-bottom: 0; }
 
   <section class="panel" data-pane="costs" hidden>
     <div class="ph"><div><h2>Missing costs</h2><span class="sub" id="costSub"></span></div>
-      <input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off"></div>
+      <div class="row"><input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off">
+      <button type="button" class="btn primary" id="costSaveAll" disabled>Save all</button></div></div>
     <p class="how">New-book sales with no cost are left out of profit. Enter the cost per book (tax included) and press Save: it becomes the title's cost on file and fills every past sale that has none. Receiving the title's purchase in Orders &amp; Receiving also fills them. Sales on closed shows are filled only when an owner saves.</p>
     <div class="tbl" id="costTbl"></div>
   </section>
@@ -668,7 +669,8 @@ tr:last-child td { border-bottom: 0; }
   });
   // interactions
   // ================================================================ missing costs (owners and managers)
-  let COSTS = null, costQ = "", lastSaved = "";
+  let COSTS = null, costQ = "", lastSaved = "", savingAll = false;
+  const drafts = new Map();
   const costMsg = new Map();
   async function loadCosts() {
     const { data, error } = await sb().rpc("cost_missing_list");
@@ -694,9 +696,19 @@ tr:last-child td { border-bottom: 0; }
           <td class="num hide-sm">${r.avg_price != null ? money(+r.avg_price) : "–"}</td>
           <td class="num">${r.on_hand == null ? "–" : r.on_hand < 0 ? `<span class="pill bad">${int(r.on_hand)}</span>` : int(r.on_hand)}</td>
           <td class="hide-sm">${r.last ? dfmt(r.last) : "–"}</td>
-          <td><div class="row" style="gap:6px"><span class="qty">$<input type="text" inputmode="decimal" class="finp" data-cost="${esc(r.isbn)}" value="${r.manual_cost != null ? (+r.manual_cost).toFixed(2) : ""}" placeholder="0.00" style="width:86px;text-align:right" aria-label="Cost per book for ${esc(r.title)}"></span>
+          <td><div class="row" style="gap:6px"><span class="qty">$<input type="text" inputmode="decimal" class="finp" data-cost="${esc(r.isbn)}" value="${esc(drafts.has(r.isbn) ? drafts.get(r.isbn) : r.manual_cost != null ? (+r.manual_cost).toFixed(2) : "")}" placeholder="0.00" style="width:86px;text-align:right" aria-label="Cost per book for ${esc(r.title)}"></span>
             <button type="button" class="btn small primary" data-save="${esc(r.isbn)}">Save</button>${hint}</div>${m ? `<div class="a" style="margin-top:4px">${m}</div>` : ""}</td></tr>`;
       }).join("")}</tbody></table>` : `<p class="empty">${q ? "No titles match that search." : "Every new-book sale has a cost. Nothing to fix."}</p>`);
+    updateSaveAll();
+  }
+  function pendingDrafts() {
+    const on = new Set((COSTS || []).map(r => r.isbn));
+    return [...drafts].filter(([k, v]) => on.has(k) && numv(v) > 0);
+  }
+  function updateSaveAll() {
+    const n = pendingDrafts().length, b = $("costSaveAll");
+    b.disabled = savingAll || !n;
+    b.textContent = savingAll ? "Saving…" : n ? `Save all (${n})` : "Save all";
   }
   async function saveCost(isbn) {
     const inp = document.querySelector(`[data-cost="${CSS.escape(isbn)}"]`), btn = document.querySelector(`[data-save="${CSS.escape(isbn)}"]`);
@@ -706,14 +718,33 @@ tr:last-child td { border-bottom: 0; }
     const { data, error } = await sb().rpc("cost_set", { p_isbn: isbn, p_cost: v, p_note: null });
     if (error) { costMsg.set(isbn, bad(errMsg(error))); renderCosts(); return; }
     const f = data || {}, t = (COSTS.find(r => r.isbn === isbn) || {}).title || isbn;
-    costMsg.delete(isbn);
+    costMsg.delete(isbn); drafts.delete(isbn);
     lastSaved = okm(`${t}: saved ${money(v)} per book and filled ${int(f.filled)} sale${f.filled === 1 ? "" : "s"}.`) +
       (f.closed_skipped ? " " + bad(`${int(f.closed_skipped)} on closed shows still need an owner to save.`) : "");
     await loadCosts();
   }
+  $("costSaveAll").onclick = async () => {
+    const list = pendingDrafts();
+    if (!list.length || savingAll) return;
+    savingAll = true; updateSaveAll();
+    let ok = 0, filled = 0, skipped = 0, failed = 0;
+    for (const [isbn, val] of list) {
+      const v = numv(val);
+      const { data, error } = await sb().rpc("cost_set", { p_isbn: isbn, p_cost: v, p_note: null });
+      if (error) { failed++; costMsg.set(isbn, bad(errMsg(error))); continue; }
+      ok++; filled += +(data && data.filled) || 0; skipped += +(data && data.closed_skipped) || 0;
+      drafts.delete(isbn); costMsg.delete(isbn);
+    }
+    savingAll = false;
+    lastSaved = okm(`Saved ${int(ok)} title${ok === 1 ? "" : "s"} and filled ${int(filled)} sale${filled === 1 ? "" : "s"}.`) +
+      (skipped ? " " + bad(`${int(skipped)} on closed shows still need an owner to save.`) : "") +
+      (failed ? " " + bad(`${int(failed)} couldn’t be saved (see the message on the row).`) : "");
+    await loadCosts();
+  };
+  $("costTbl").addEventListener("input", e => { const i = e.target.closest("[data-cost]"); if (!i) return; drafts.set(i.dataset.cost, i.value); updateSaveAll(); });
   $("costTbl").addEventListener("click", e => {
     const s = e.target.closest("[data-save]"); if (s) { saveCost(s.dataset.save); return; }
-    const u = e.target.closest("[data-use]"); if (u) { const i = document.querySelector(`[data-cost="${CSS.escape(u.dataset.use)}"]`); if (i) { i.value = u.dataset.v; i.focus(); } }
+    const u = e.target.closest("[data-use]"); if (u) { const i = document.querySelector(`[data-cost="${CSS.escape(u.dataset.use)}"]`); if (i) { i.value = u.dataset.v; drafts.set(u.dataset.use, u.dataset.v); updateSaveAll(); i.focus(); } }
   });
   $("costTbl").addEventListener("keydown", e => { const i = e.target.closest("[data-cost]"); if (i && e.key === "Enter") saveCost(i.dataset.cost); });
   $("costQ").addEventListener("input", e => { costQ = e.target.value; renderCosts(); });
