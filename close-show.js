@@ -52,7 +52,7 @@
     try { const r = await sb.rpc("used_route_preview", { p_show: show.id }); if (!r.error) route = r.data; } catch {}
     if (error) { m.el.innerHTML = `<p class="rc-msg no">${esc(error.message)}</p><div class="rc-row"><button class="btn" type="button" data-x>Back</button></div>`; m.el.querySelector("[data-x]").onclick = m.close; return; }
     const checks = [];
-    if (p.no_cost.length) checks.push(`${int(p.no_cost.length)} sale${p.no_cost.length === 1 ? " has" : "s have"} no cost, so profit is overstated<span class="sm">${esc(p.no_cost.slice(0, 8).join(" · "))}${p.no_cost.length > 8 ? ` · and ${int(p.no_cost.length - 8)} more` : ""}</span>`);
+    if (p.no_cost.length) checks.push(`${int(p.no_cost.length)} sale${p.no_cost.length === 1 ? " has" : "s have"} no cost, so it’s left out of profit (profit is understated until a cost is added in Inventory → Missing costs)<span class="sm">${esc(p.no_cost.slice(0, 8).join(" · "))}${p.no_cost.length > 8 ? ` · and ${int(p.no_cost.length - 8)} more` : ""}</span>`);
     if (p.no_number) checks.push(`${int(p.no_number)} sale${p.no_number === 1 ? " has" : "s have"} no sale number<span class="sm">They can’t be matched to a platform order for a cancellation later.</span>`);
     if (p.no_time) checks.push(`${int(p.no_time)} sale${p.no_time === 1 ? " has" : "s have"} no time logged`);
     if (p.zero_price) checks.push(`${int(p.zero_price)} sale${p.zero_price === 1 ? " is" : "s are"} at $0.00`);

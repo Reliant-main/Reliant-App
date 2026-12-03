@@ -126,6 +126,7 @@ tr:last-child td { border-bottom: 0; }
     <button type="button" role="tab" data-t="hand">On hand</button>
     <button type="button" role="tab" data-t="route">En route <span class="n" id="nRoute"></span></button>
     <button type="button" role="tab" data-t="review">Records review <span class="n" id="nReview"></span></button>
+    <button type="button" role="tab" data-t="costs" id="tabCosts" hidden>Missing costs <span class="n" id="nCosts"></span></button>
     <button type="button" role="tab" data-t="count" id="tabCount" hidden>Count</button>
     <button type="button" role="tab" data-t="adjust" id="tabAdjust" hidden>Adjust &amp; damage</button>
   </nav>
@@ -219,6 +220,13 @@ tr:last-child td { border-bottom: 0; }
     <div class="ph"><div><h2>Records review</h2><span class="sub">Things in the records that don’t add up yet</span></div></div>
     <div class="tbl" id="reviewTbl"></div>
   </section>
+
+  <section class="panel" data-pane="costs" hidden>
+    <div class="ph"><div><h2>Missing costs</h2><span class="sub" id="costSub"></span></div>
+      <input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off"></div>
+    <p class="how">New-book sales with no cost are left out of profit. Enter the cost per book (tax included) and press Save: it becomes the title's cost on file and fills every past sale that has none. Receiving the title's purchase in Orders &amp; Receiving also fills them. Sales on closed shows are filled only when an owner saves.</p>
+    <div class="tbl" id="costTbl"></div>
+  </section>
 </div>
 
 <div class="drawer" id="drawer" hidden><div class="card" id="drawerCard" role="dialog" aria-modal="true" aria-label="Title detail"></div></div>
@@ -300,7 +308,7 @@ tr:last-child td { border-bottom: 0; }
     $("nReview").textContent = int(reviewN);
     document.querySelectorAll("#tabs [data-t]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === S.tab)));
     document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== S.tab);
-    if (S.tab === "hand") renderHand(); else if (S.tab === "route") renderRoute(); else if (S.tab === "review") renderReview(); else if (S.tab === "count") countView(); else if (S.tab === "adjust") adjView();
+    if (S.tab === "hand") renderHand(); else if (S.tab === "route") renderRoute(); else if (S.tab === "review") renderReview(); else if (S.tab === "costs") renderCosts(); else if (S.tab === "count") countView(); else if (S.tab === "adjust") adjView();
   }
   function renderHand() {
     $("filters").innerHTML = FILTERS.map(([key, lab, fn]) => `<button type="button" data-f="${key}" aria-pressed="${S.f === key}">${lab}<span class="n">${int(rows.filter(fn).length)}</span></button>`).join("");
@@ -412,6 +420,8 @@ tr:last-child td { border-bottom: 0; }
   async function afterLoad() {
     byIsbn = new Map(rows.map(r => [r.isbn, r]));
     $("tabCount").hidden = !canCount(); $("tabAdjust").hidden = !canAdjust();
+    $("tabCosts").hidden = !isMgr();
+    if (isMgr()) loadCosts();
     const c = sb();
     if (!REASONS.length) {
       const [a, d, l] = await Promise.all([c.from("adjustment_reasons").select("*"), c.from("damage_types").select("*"), c.rpc("ful_live")]);
@@ -657,6 +667,57 @@ tr:last-child td { border-bottom: 0; }
     if (!error) load();
   });
   // interactions
+  // ================================================================ missing costs (owners and managers)
+  let COSTS = null, costQ = "", lastSaved = "";
+  const costMsg = new Map();
+  async function loadCosts() {
+    const { data, error } = await sb().rpc("cost_missing_list");
+    if (error) { COSTS = []; costMsg.set("_", bad(errMsg(error))); }
+    else { COSTS = data || []; costMsg.delete("_"); }
+    $("nCosts").textContent = int(COSTS.filter(r => r.sales > 0 || r.on_hand > 0).length);
+    if (S.tab === "costs") renderCosts();
+  }
+  function renderCosts() {
+    if (COSTS == null) { $("costTbl").innerHTML = `<p class="empty">Loading…</p>`; return; }
+    const q = costQ.trim().toLowerCase();
+    const list = COSTS.filter(r => !q || (r.title + " " + r.author + " " + r.isbn).toLowerCase().includes(q));
+    const nSales = COSTS.reduce((a, r) => a + (+r.sales || 0), 0);
+    $("costSub").textContent = `${int(COSTS.length)} title${COSTS.length === 1 ? "" : "s"} · ${int(nSales)} sale${nSales === 1 ? "" : "s"} with no cost`;
+    const top = (costMsg.get("_") ? `<p>${costMsg.get("_")}</p>` : "") + (lastSaved ? `<p class="how">${lastSaved}</p>` : "");
+    $("costTbl").innerHTML = top + (list.length ? `<table><thead><tr><th class="plain">Title</th><th class="plain num">Sales with no cost</th><th class="plain num hide-sm">Avg sale</th><th class="plain num">On hand</th><th class="plain hide-sm">Last sold</th><th class="plain">Cost per book</th></tr></thead><tbody>${
+      list.map(r => {
+        const hint = r.purchase_cost != null ? `<button type="button" class="btn small" data-use="${esc(r.isbn)}" data-v="${(+r.purchase_cost).toFixed(2)}">Use ${money(+r.purchase_cost)} (purchases)</button>`
+          : r.manual_cost != null ? `<span class="a">On file: ${money(+r.manual_cost)}</span>` : "";
+        const m = costMsg.get(r.isbn) || "";
+        return `<tr data-isbn="${esc(r.isbn)}"><td><div class="t">${esc(r.title)}</div><div class="a">${esc(r.author ? r.author + " · " : "")}${esc(r.isbn)}</div></td>
+          <td class="num"><b>${int(r.sales)}</b>${r.closed ? `<div class="a">${int(r.closed)} on closed shows</div>` : ""}</td>
+          <td class="num hide-sm">${r.avg_price != null ? money(+r.avg_price) : "–"}</td>
+          <td class="num">${r.on_hand == null ? "–" : r.on_hand < 0 ? `<span class="pill bad">${int(r.on_hand)}</span>` : int(r.on_hand)}</td>
+          <td class="hide-sm">${r.last ? dfmt(r.last) : "–"}</td>
+          <td><div class="row" style="gap:6px"><span class="qty">$<input type="text" inputmode="decimal" class="finp" data-cost="${esc(r.isbn)}" value="${r.manual_cost != null ? (+r.manual_cost).toFixed(2) : ""}" placeholder="0.00" style="width:86px;text-align:right" aria-label="Cost per book for ${esc(r.title)}"></span>
+            <button type="button" class="btn small primary" data-save="${esc(r.isbn)}">Save</button>${hint}</div>${m ? `<div class="a" style="margin-top:4px">${m}</div>` : ""}</td></tr>`;
+      }).join("")}</tbody></table>` : `<p class="empty">${q ? "No titles match that search." : "Every new-book sale has a cost. Nothing to fix."}</p>`);
+  }
+  async function saveCost(isbn) {
+    const inp = document.querySelector(`[data-cost="${CSS.escape(isbn)}"]`), btn = document.querySelector(`[data-save="${CSS.escape(isbn)}"]`);
+    const v = numv(inp && inp.value);
+    if (!(v > 0)) { costMsg.set(isbn, bad("Enter a cost per book above $0")); renderCosts(); return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    const { data, error } = await sb().rpc("cost_set", { p_isbn: isbn, p_cost: v, p_note: null });
+    if (error) { costMsg.set(isbn, bad(errMsg(error))); renderCosts(); return; }
+    const f = data || {}, t = (COSTS.find(r => r.isbn === isbn) || {}).title || isbn;
+    costMsg.delete(isbn);
+    lastSaved = okm(`${t}: saved ${money(v)} per book and filled ${int(f.filled)} sale${f.filled === 1 ? "" : "s"}.`) +
+      (f.closed_skipped ? " " + bad(`${int(f.closed_skipped)} on closed shows still need an owner to save.`) : "");
+    await loadCosts();
+  }
+  $("costTbl").addEventListener("click", e => {
+    const s = e.target.closest("[data-save]"); if (s) { saveCost(s.dataset.save); return; }
+    const u = e.target.closest("[data-use]"); if (u) { const i = document.querySelector(`[data-cost="${CSS.escape(u.dataset.use)}"]`); if (i) { i.value = u.dataset.v; i.focus(); } }
+  });
+  $("costTbl").addEventListener("keydown", e => { const i = e.target.closest("[data-cost]"); if (i && e.key === "Enter") saveCost(i.dataset.cost); });
+  $("costQ").addEventListener("input", e => { costQ = e.target.value; renderCosts(); });
+
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.tab = b.dataset.t; render(); });
   $("kpis").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go;
     if (g === "@review") S.tab = "review"; else { S.tab = "hand"; S.f = g; S.shown = 100; } render(); });

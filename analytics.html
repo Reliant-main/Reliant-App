@@ -1498,7 +1498,7 @@ tr.inr td { background: var(--accent-wash); }
 
   function buildChecks(M, A, isUsed, lagDays) {
     const checks = [];
-    if (A.noCost) checks.push(`<li><span class="pill">${int(A.noCost)}</span> sales in this range have no cost recorded, so their profit is missing or overstated. ${isUsed ? "Add a Source on those rows (its cost comes from the Sources tab) or fill in Cost per Unit." : "Fill in costs on the Missing Info - Build Out tab."}</li>`);
+    if (A.noCost) checks.push(`<li><span class="pill">${int(A.noCost)}</span> sales in this range have no cost recorded. Their revenue is counted, but they are left out of profit, so profit is understated until a cost is added. ${isUsed ? "Used books take their cost from their load in Used Books." : "Add the cost in Inventory → Missing costs."}</li>`);
     if (A.noTitle) checks.push(`<li><span class="pill">${int(A.noTitle)}</span> sales in this range have no title on file (ISBN or barcode only), so they show as “ISBN …” in the title lists.</li>`);
     { const fl = stInRange(M, A).filter(s => s.flag); if (fl.length) checks.push(`<li><span class="pill">${int(fl.length)}</span> show${fl.length === 1 ? " has" : "s have"} no rejects recorded (${fl.map(s => esc(s.tab)).join(", ")}), so ${fl.length === 1 ? "it is" : "they are"} left out of sell-through.</li>`); }
     if (A.negStock.length) checks.push(`<li><span class="pill bad">${int(A.negStock.length)}</span> titles show negative quantity on hand in Inventory. A physical count will fix these.</li>`);
