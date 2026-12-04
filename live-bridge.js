@@ -206,6 +206,8 @@
     return {
       path: parent,
       doc(id) { return docRef(parent + "/" + (id || autoId())); },
+      // add a new document with its own id (used by Book Spotlight's flags)
+      async add(data) { const ref = docRef(parent + "/" + autoId()); await ref.set(data); return ref; },
       async get() { await loadCol(parent); return colSnap(parent); },
       onSnapshot(fn, onErr) {
         if (!colWatch.has(parent)) colWatch.set(parent, new Set());
