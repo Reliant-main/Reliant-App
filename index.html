@@ -583,7 +583,8 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
         ["Revenue", money(rev), `${int(last30.length)} shows · ${last30.length ? money(rev / last30.length) : "–"} per show`],
         ...(D.costs ? [["Profit", money(last30.reduce((a, s) => a + (+s.after || 0), 0)), "after giveaways"]] : []),
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""],
-        ["Average sale", sold ? money(rev / sold) : "–", "per book"]
+        ...["new", "used"].map(t => { const l = last30.filter(s => s.type === t), n = l.reduce((a, s) => a + s.sold, 0), r = l.reduce((a, s) => a + s.rev, 0);
+          return [`Average sale · ${t === "new" ? "New" : "Used"}`, n ? money(r / n) : "–", n ? `per book · ${int(n)} sold` : "per book"]; })
       ] : [
         ["Shows", int(last30.length), "in the last 30 days"],
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""]
