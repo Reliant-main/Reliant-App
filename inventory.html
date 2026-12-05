@@ -52,6 +52,9 @@ button.kpi { cursor: pointer; } button.kpi:hover { background: var(--surface-2);
 .chips button[aria-pressed="true"] { background: var(--accent-wash); color: var(--ink); border-color: var(--accent); }
 .chips .n { font: 500 11.5px var(--f-mono); color: var(--muted); margin-left: 4px; }
 .tbl { overflow-x: auto; }
+.show-sm { display: none; }
+.linkbtn { background: none; border: 0; padding: 4px 0 0; color: var(--accent, #1e5b46); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.route td { vertical-align: top; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th { text-align: left; padding: 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th .sorth { font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: transparent; border: 0; padding: 6px 8px; cursor: pointer; width: 100%; text-align: inherit; }
@@ -79,6 +82,11 @@ tr:last-child td { border-bottom: 0; }
   input, .search { font-size: 16px !important; }
   .search { width: 100%; }
   .hide-sm { display: none; }
+  .show-sm { display: block !important; }
+  .route thead { display: none; }
+  .route tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .route td { display: block; border: 0 !important; padding: 2px 0 !important; }
+  .route td.hide-sm { display: none; }
 }
 </style>
 <style>
@@ -347,6 +355,7 @@ tr:last-child td { border-bottom: 0; }
       : `<p class="empty">${q ? "No titles match that search." : "No titles in this list."}</p>`;
     $("more").innerHTML = list.length > S.shown ? `<button type="button" class="btn" id="moreBtn">Show ${int(Math.min(100, list.length - S.shown))} more</button>` : "";
   }
+  const routeOpen = new Set();
   function renderRoute() {
     const byOrder = new Map(), titleOf = new Map(rows.map(r => [r.isbn, r]));
     for (const [isbn, ord, sup, date, qty, days, late] of (D.en_route || [])) {
@@ -355,10 +364,14 @@ tr:last-child td { border-bottom: 0; }
     }
     const list = [...byOrder.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     $("routeSub").textContent = `${int(list.length)} order${list.length === 1 ? "" : "s"} · ${int(list.reduce((a, g) => a + g.units, 0))} books`;
-    $("routeTbl").innerHTML = list.length ? `<table><thead><tr><th class="plain">Order</th><th class="plain">Ordered</th><th class="plain num">Books</th><th class="plain num">Waiting</th><th class="plain">Titles</th></tr></thead><tbody>${
-      list.map(g => `<tr><td><div class="t">${esc(g.ord)}</div><div class="a">${esc(g.sup)}</div></td><td>${dfmt(g.date)}</td><td class="num">${int(g.units)}</td>
-        <td class="num">${int(g.days)} days ${g.late ? '<span class="pill bad">late</span>' : ""}</td>
-        <td>${g.lines.slice(0, 4).map(l => `<div class="a">${int(l.qty)} × ${esc((titleOf.get(l.isbn) || {}).title || l.isbn)}</div>`).join("")}${g.lines.length > 4 ? `<div class="a">and ${g.lines.length - 4} more titles</div>` : ""}</td></tr>`).join("")}</tbody></table>`
+    $("routeTbl").innerHTML = list.length ? `<table class="route"><thead><tr><th class="plain">Order</th><th class="plain hide-sm">Ordered</th><th class="plain num hide-sm">Books</th><th class="plain num hide-sm">Waiting</th><th class="plain">Titles</th></tr></thead><tbody>${
+      list.map(g => { const all = routeOpen.has(g.ord), lines = all ? g.lines : g.lines.slice(0, 4);
+        return `<tr><td><div class="t">${esc(g.ord)}</div><div class="a">${esc(g.sup)}</div>
+          <div class="a show-sm">${dfmt(g.date)} · ${int(g.units)} books · ${int(g.days)} days ${g.late ? '<span class="pill bad">late</span>' : ""}</div></td>
+        <td class="hide-sm">${dfmt(g.date)}</td><td class="num hide-sm">${int(g.units)}</td>
+        <td class="num hide-sm">${int(g.days)} days ${g.late ? '<span class="pill bad">late</span>' : ""}</td>
+        <td>${lines.map(l => `<div class="a">${int(l.qty)} × ${esc((titleOf.get(l.isbn) || {}).title || l.isbn)}</div>`).join("")}${g.lines.length > 4
+          ? `<button type="button" class="linkbtn" data-route="${esc(g.ord)}">${all ? "Show fewer" : `Show all ${int(g.lines.length)} titles`}</button>` : ""}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="empty">Nothing is on the way.</p>`;
   }
   function renderReview() {
@@ -742,6 +755,8 @@ tr:last-child td { border-bottom: 0; }
     await loadCosts();
   };
   $("costTbl").addEventListener("input", e => { const i = e.target.closest("[data-cost]"); if (!i) return; drafts.set(i.dataset.cost, i.value); updateSaveAll(); });
+  $("routeTbl").addEventListener("click", e => { const b = e.target.closest("[data-route]"); if (!b) return;
+    const k = b.dataset.route; routeOpen.has(k) ? routeOpen.delete(k) : routeOpen.add(k); renderRoute(); });
   $("costTbl").addEventListener("click", e => {
     const s = e.target.closest("[data-save]"); if (s) { saveCost(s.dataset.save); return; }
     const u = e.target.closest("[data-use]"); if (u) { const i = document.querySelector(`[data-cost="${CSS.escape(u.dataset.use)}"]`); if (i) { i.value = u.dataset.v; drafts.set(u.dataset.use, u.dataset.v); updateSaveAll(); i.focus(); } }
