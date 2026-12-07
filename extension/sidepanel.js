@@ -193,7 +193,7 @@ $("plat").onchange = async () => {
 $("sound").onclick = async () => { soundOn = !soundOn; await chrome.storage.local.set({ panelSound: soundOn }); drawSound(); if (soundOn) beep(); };
 function drawSound() { $("sound").textContent = soundOn ? "Sound on" : "Sound off"; $("sound").classList.toggle("on", soundOn); }
 
-const MODE_NOTE = { off: "The reader does nothing.", learn: "Records what the live page sends, so a reader can be built or fixed. Makes no tickets.", read: "Makes a ticket for each sale on the live page (TikTok). Keep the LIVE dashboard showing on the Auction tab." };
+const MODE_NOTE = { off: "The reader does nothing.", learn: "Records what the live page sends, so a reader can be built or fixed. Makes no tickets.", read: "Makes a ticket for each sale on the live page. TikTok: keep the LIVE dashboard showing on the Auction tab. eBay: keep the event's host dashboard open (the page with the #001, #002… listing rows)." };
 async function drawMode() {
   const { mode = "off" } = await chrome.storage.local.get("mode");
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));

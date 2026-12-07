@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const HELP = {
   off: "The reader does nothing.",
   learn: "Records what sales look like on your live page, so a reader can be built for that app. Leave it on for a whole show. It doesn't make tickets.",
-  read: "Turns each sale on your live page into a Ticket System ticket. Also records page data for the first 10 minutes, in case the app changed its page. TikTok: keep the LIVE dashboard tab open and showing on the Auction tab.",
+  read: "Turns each sale on your live page into a Ticket System ticket. Also records page data for the first 10 minutes, in case the app changed its page. TikTok: keep the LIVE dashboard tab open and showing on the Auction tab. eBay: keep the event's host dashboard open.",
 };
 async function draw() {
   const { code, mode = "off", stats = {}, connected } = await chrome.storage.local.get(["code", "mode", "stats", "connected"]);
@@ -28,9 +28,9 @@ async function draw() {
       if (who.feedBased && mode === "read") {
         const ok = who.hearing != null && who.hearing <= 60, waiting = who.hearing == null || who.hearing > 30 * 60;
         $("hear").className = ok ? "ok" : waiting ? "warn" : "bad";
-        $("hear").textContent = waiting ? `Waiting for sales information from the ${who.name} page. Keep the LIVE dashboard open on the Auction tab.`
+        $("hear").textContent = waiting ? `Waiting for sales information from the ${who.name} page. ${who.keepOpen || "Keep the LIVE dashboard open on the Auction tab."}`
           : ok ? `Hearing ${who.name}'s sales list (${who.hearing}s ago) · ${who.sent} sales sent`
-          : `${who.name}'s sales list went quiet ${Math.round(who.hearing / 60)} min ago. Keep the dashboard showing on the Auction tab.`;
+          : `${who.name}'s sales list went quiet ${Math.round(who.hearing / 60)} min ago. ${who.keepOpen || "Keep the dashboard showing on the Auction tab."}`;
       }
     }
   } catch {}

@@ -167,6 +167,13 @@
     if (mode === "read") { try { sales(R().fromData(d.kind, d.text, d.url)); } catch (err) { report(err); } }
   });
 
+  // Apps whose sales are only on screen (eBay's listing tiles): read the page once a second while Reading.
+  setInterval(() => {
+    const r = R();
+    if (mode !== "read" || !r || !r.poll) return;
+    try { sales(r.poll()); } catch (err) { report(err); }
+  }, 1000);
+
   // new elements on the page (pop-ups like "username won ...", order lists)
   let obs = null;
   function startObserver() {
@@ -194,7 +201,7 @@
   chrome.runtime.onMessage.addListener((msg, _s, reply) => {
     if (msg && msg.type === "whoami") {
       const r = R();
-      reply({ platform: P, name: r && r.name, ready: !!(r && r.ready), feedBased: !!(r && r.feedBased),
+      reply({ platform: P, name: r && r.name, ready: !!(r && r.ready), feedBased: !!(r && r.feedBased), keepOpen: (r && r.keepOpen) || "",
               hearing: feedSeenAt ? Math.round((Date.now() - feedSeenAt) / 1000) : null, sent: sentCount() });
     }
     if (msg && msg.type === "newShow" && msg.platform === P) {

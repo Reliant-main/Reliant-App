@@ -71,6 +71,72 @@
 
   let wnLive = null;   // the Whatnot livestream the page is announcing (same id as Whatnot's official orders)
 
+  // ---- eBay Live host dashboard: read the listing tiles ----
+  const EB_HOST = /\/ebaylive\/host\/events\/([\w-]+)/;
+  let ebSoldEl = null, ebSoldLook = 0;              // the "Sold (N)" label, found once and reused (looked for at most every 10 s)
+  const ebText = el => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
+  function ebStatus(t) {
+    t = String(t || "").toLowerCase();
+    if (/unpaid|fail|declin|not paid/.test(t)) return "payment_failed";
+    if (/cancel|refund|void/.test(t)) return "cancelled";
+    if (/\bpaid\b/.test(t)) return "paid";
+    return "awaiting_payment";                     // "Processing", or just won with no status yet
+  }
+  function ebWinner(tile) {
+    // the winner label starts with 🏆; the leading bidder during the countdown starts with 💸 and is not a sale
+    let lab = tile.querySelector('[class*="_soldLabel_"]');
+    if (!lab || !/🏆/.test(lab.textContent || "")) {
+      lab = [...tile.querySelectorAll("span, div")].find(e => e.children.length === 0 && /^\s*🏆/.test(e.textContent || "")) || null;
+    }
+    if (!lab || !/🏆/.test(lab.textContent || "")) return null;
+    const name = (lab.getAttribute("title") || ebText(lab).replace(/^.*?🏆\s*/, "")).trim();
+    return name || "";
+  }
+  function ebTile(tile, event) {
+    const cb = tile.querySelector('input[data-testid^="checkbox-"]');
+    const listing = cb ? String(cb.getAttribute("data-testid")).replace(/^checkbox-/, "") : "";
+    const ordEl = tile.querySelector('input[data-testid="ordinal-id"]');
+    const ord = ordEl ? String(ordEl.value || "").replace(/\D/g, "") : "";
+    const titleEl = tile.querySelector('[class*="_title_"]') || tile.querySelector('img[alt]');
+    const title = titleEl ? (titleEl.getAttribute && titleEl.tagName === "IMG" ? titleEl.getAttribute("alt") : ebText(titleEl)) : "";
+    const statusText = ebText(tile.querySelector('[class*="_statusText_"]') || tile.querySelector('[class*="_statusPill_"]'));
+    const winner = ebWinner(tile);
+    const st = ebStatus(statusText);
+    // a sale: a 🏆 winner, or (rarely) a paid/processing tile whose winner isn't shown (sent after 15 s, flagged "buyer missing")
+    if (winner == null && !/paid|processing|unpaid|fail/i.test(statusText)) return null;
+    const priceEl = tile.querySelector('[class*="_price_"]');
+    const price = priceEl ? Number(ebText(priceEl).replace(/[^0-9.]/g, "")) : NaN;
+    const id = /^\d{6,20}$/.test(listing) ? "L" + listing : ord ? "E" + String(event || "x").replace(/\W/g, "") + "-" + ord : null;
+    if (!id) return null;
+    return {
+      event_id: id,
+      buyer: winner ? { id: winner.toLowerCase(), username: winner, display_name: winner } : null,
+      price: Number.isFinite(price) && priceEl ? price : null,
+      title: title || null,
+      kind: "auction",
+      status: st,
+    };
+  }
+  function ebRead() {
+    if (window !== window.top || !EB_HOST.test(location.pathname) || !document.body) return [];
+    const tiles = document.querySelectorAll('[data-testid="listing-tile"]');
+    if (!tiles.length) return [];                 // dashboard not showing yet: not "hearing" eBay
+    const event = pathKey(EB_HOST);
+    const sales = [];
+    for (const t of tiles) { const s = ebTile(t, event); if (s) sales.push(s); }
+    // "Sold (89)" on the dashboard: eBay's own count of sold lots this show
+    const SOLD = /^Sold\s*\((\d+)\)$/;
+    if ((!ebSoldEl || !ebSoldEl.isConnected || !SOLD.test(ebText(ebSoldEl))) && Date.now() - ebSoldLook > 10000) {
+      ebSoldEl = null; ebSoldLook = Date.now();
+      for (const el of document.querySelectorAll("button, span, div, a, li")) {
+        if (el.children.length <= 2 && SOLD.test(ebText(el))) { ebSoldEl = el; break; }
+      }
+    }
+    const m = ebSoldEl && SOLD.exec(ebText(ebSoldEl));
+    const total = m ? Number(m[1]) : null;
+    return { sales, feed: { total: total != null ? total : sales.length } };
+  }
+
   window.RPR_READERS = {
     WN: {
       name: "Whatnot",
@@ -131,9 +197,20 @@
     },
     EB: {
       name: "eBay",
-      ready: false,
-      // Learning only (not enough recorded yet to read sales): on eBay Live host pages, the listing rows
-      // ("PAID #033 - title $2.00 🏆 buyer PAID 1 bid") plus any line about a win, sold or bid, as plain text.
+      ready: true,
+      feedBased: true,
+      keepOpen: "Keep the event's host dashboard open (the page with the #001, #002… listing rows).",
+      // eBay Live host dashboard (ebay.com/ebaylive/host/events/<event>?tab=dashboard). eBay's page data has no
+      // winner in it, so this reader reads the listing tiles themselves, once a second. Learned from the
+      // 11/17-12/07 recordings. A tile looks like: "PAID #097 - title $2.00 🏆 lilacgirls PAID 1 bid".
+      //   while bidding:   "$5.00 💸 lilacgirls ⏰ 3s 4 bids"   (leading bidder, not a sale yet)
+      //   at the gavel:    "$5.00 🏆 lilacgirls 4 bids"         → ticket made now (waiting for payment)
+      //   then:            "PROCESSING" → "PAID"                  → the same ticket is updated
+      //   no bids:         "No bids 10s Restart"                 → no sale
+      // Each sale is keyed on eBay's own listing number (from the tile's checkbox), so a lot never makes two tickets.
+      session: () => pathKey(EB_HOST),
+      onFeedPage: () => EB_HOST.test(location.pathname),
+      poll: () => ebRead(),
       snapshot() {
         if (!/\/ebaylive\//.test(location.pathname) || !document.body) return "";
         const rows = [...document.querySelectorAll('[aria-roledescription="sortable"]')]
@@ -143,7 +220,7 @@
         const out = (rows.length ? "ROWS\n" + rows.join("\n") + "\n" : "") + (lines.length ? "LINES\n" + [...new Set(lines)].join("\n") : "");
         return out.slice(0, 7900);
       },
-      showKey: () => "EB-" + (pathKey(/\/live\/(?:[\w-]+\/)?([\w-]+)/) || pathKey(/\/([\w-]+)\/?$/) || "page") + "-" + today(),
+      showKey: () => "EB-" + (pathKey(EB_HOST) || pathKey(/\/live\/(?:[\w-]+\/)?([\w-]+)/) || pathKey(/\/([\w-]+)\/?$/) || "page") + "-" + today(),
       fromData(kind, text, url) { return []; },
       fromNode(node) { return []; },
     },
