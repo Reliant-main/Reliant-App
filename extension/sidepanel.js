@@ -7,6 +7,7 @@ const money = v => v == null || v === "" ? "—" : "$" + Number(v).toFixed(2);
 const APP = { TT: "TikTok", WN: "Whatnot", EB: "eBay" };
 const POLL_MS = 3000, QUIET_S = 90, WAITING_S = 30 * 60, CHECKIN_LATE_S = 75, PAY_WINDOW_S = 300, ALERT_KEEP_MS = 30 * 60 * 1000;
 
+let pstat = null;   // this computer's studio, chit printing and what printed
 let plat = "TT", soundOn = false, data = null, buyerView = null, dismissed = {}, failedSeen = null, readerWasBad = false, busy = false;
 
 const api = msg => chrome.runtime.sendMessage({ ...msg, platform: plat }).then(r => {
@@ -103,7 +104,7 @@ function drawSales() {
       <span class="num ${s.num ? "" : "q"}">${s.num ? "#" + esc(s.num) : "?"}</span>
       <span class="u">${who}</span>
       <span class="right"><span class="price">${money(s.price)}</span><span class="chip ${p.cls}">${p.text}</span></span>
-      <span class="meta">${timeOf(s.at)} · ${books}</span>
+      <span class="meta">${timeOf(s.at)} · ${chitState(s)} · ${books}</span>
       <span style="grid-column:2/4" class="row"><button class="small" data-print="${s.id}" ${s.reprint ? "disabled" : ""}>${s.reprint ? "Sent to printer…" : "Print another chit"}</button></span>
     </li>`;
   }).join("") : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`;
@@ -135,7 +136,29 @@ function drawBuyer() {
     ${b.notes ? `<div class="card"><div class="lbl">Notes</div><div>${esc(b.notes)}</div></div>` : ""}`;
 }
 
-function drawAll() { drawStatus(); drawAlerts(); if (!buyerView) drawSales(); drawBuyer(); }
+function drawPrintLine() {
+  const el = $("printLine");
+  if (!pstat) { el.className = "printline dim"; el.textContent = ""; return; }
+  const where = pstat.studio ? pstat.studio + " · " : "";
+  if (!pstat.printChits) { el.className = "printline dim"; el.textContent = `${where}This computer doesn't print chits (Settings below).`; return; }
+  if (!pstat.helper.ok) { el.className = "printline bad"; el.textContent = `Chits are NOT printing: ${pstat.helper.error}`; return; }
+  el.className = "printline ok";
+  el.textContent = `${where}Chits print here on ${pstat.helper.name}` + (pstat.studio ? "" : " · pick this computer's studio in Settings");
+}
+// the chit's state for one sale, in plain words
+function chitState(s) {
+  const local = pstat && pstat.prints && pstat.prints[s.id];
+  if (local && !local.ok) return `<span class="pr bad" title="${esc(local.error || "")}">Chit didn't print</span>`;
+  if (s.printed || (local && local.ok)) return `<span class="pr ok">Chit printed ✓</span>`;
+  if (since(s.at) < 20) return `<span class="pr wait">Printing…</span>`;
+  return `<span class="pr wait">No chit yet</span>`;
+}
+async function refreshPrinter(force) {
+  const r = await chrome.runtime.sendMessage({ type: "printerStatus", force: !!force }).catch(() => null);
+  if (r && r.ok) pstat = r;
+  drawPrintLine();
+}
+function drawAll() { drawStatus(); drawPrintLine(); drawAlerts(); if (!buyerView) drawSales(); drawBuyer(); }
 
 // ---- data ----
 async function showKey() {
@@ -146,7 +169,7 @@ async function poll() {
   if (busy || document.visibilityState !== "visible") return;
   busy = true;
   try {
-    const r = await api({ type: "panel", show_key: await showKey() });
+    const [r] = await Promise.all([api({ type: "panel", show_key: await showKey() }), refreshPrinter()]);
     // a payment that just failed gets the sound once
     const failedNow = new Set((r.sales || []).filter(s => payState(s).failed).map(s => s.id));
     if (failedSeen && [...failedNow].some(id => !failedSeen.has(id))) beep();
@@ -171,9 +194,19 @@ $("sales").addEventListener("click", async e => {
   const pb = e.target.closest("button[data-print]");
   if (pb) {
     e.stopPropagation();
-    pb.disabled = true; pb.textContent = "Sending…";
-    try { await api({ type: "reprint", sale_id: +pb.dataset.print }); pb.textContent = "Sent to printer…"; setTimeout(poll, 500); }
-    catch (err) { pb.disabled = false; pb.textContent = "Didn't send — try again"; }
+    pb.disabled = true; pb.textContent = "Printing…";
+    const s = ((data && data.sales) || []).find(x => x.id === +pb.dataset.print);
+    try {
+      if (pstat && pstat.printChits && s) {
+        // this computer prints: print it right here
+        const r = await chrome.runtime.sendMessage({ type: "printAgain", platform: plat, sale: { id: s.id, num: s.num, user: s.user, price: s.price, at: s.at } });
+        if (!r || !r.ok) throw new Error((r && r.error) || "didn't print");
+        pb.textContent = "Printed ✓"; setTimeout(() => { pb.disabled = false; pb.textContent = "Print another chit"; }, 2500);
+      } else {
+        await api({ type: "reprint", sale_id: +pb.dataset.print }); pb.textContent = "Sent to the backup printer…";
+      }
+      setTimeout(poll, 500);
+    } catch (err) { pb.disabled = false; pb.textContent = "Didn't print — try again"; refreshPrinter(true); }
     return;
   }
   const li = e.target.closest("li[data-buyer]");
@@ -208,7 +241,32 @@ $("newShow").onclick = async () => {
   if (done) { data = { ...(data || {}), show: null, sales: [], buyers: 0, waiting_new: true }; buyerView = null; failedSeen = null; drawAll(); poll(); }
   alert(done ? "New show started. The next sale gets buyer #1." : `Open the ${APP[plat]} live page first, then try again.`);
 };
-chrome.storage.onChanged.addListener(ch => { if (ch.mode) drawMode(); });
+chrome.storage.onChanged.addListener(ch => { if (ch.mode) drawMode(); if (ch.studio || ch.printChits || ch.label) drawSettings(); });
+
+// ---- this computer: studio, chit printing, label size ----
+async function drawSettings() {
+  const st = await chrome.storage.local.get(["studio", "printChits", "label"]);
+  $("studioSel").value = st.studio || "";
+  $("printChits").checked = st.printChits !== false;
+  const lb = st.label || { width: 2, height: 1, margin: 0.06, rotate: "none" };
+  $("lbW").value = lb.width; $("lbH").value = lb.height; $("lbM").value = lb.margin; $("lbR").value = lb.rotate || "none";
+  $("lbNote").textContent = st.label ? "This computer uses its own label size. The look of the chit is set in the Ticket System under Chit layout."
+    : "Uses the Ticket System's label size. The look of the chit (layout, fonts, what prints) is set there under Chit layout.";
+  refreshPrinter(true);
+}
+$("studioSel").onchange = async () => { await chrome.storage.local.set({ studio: $("studioSel").value }); };
+$("printChits").onchange = async () => { await chrome.storage.local.set({ printChits: $("printChits").checked }); };
+["lbW", "lbH", "lbM", "lbR"].forEach(id => $(id).onchange = async () => {
+  const n = (v, d, lo, hi) => { const x = parseFloat(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  await chrome.storage.local.set({ label: { width: n($("lbW").value, 2, 1, 4), height: n($("lbH").value, 1, .5, 6), margin: n($("lbM").value, .06, 0, .5), rotate: $("lbR").value } });
+});
+$("lbReset").onclick = async () => { await chrome.storage.local.remove("label"); drawSettings(); };
+$("testChit").onclick = async () => {
+  $("testChit").disabled = true; $("testChit").textContent = "Printing…";
+  const r = await chrome.runtime.sendMessage({ type: "printTest" }).catch(e => ({ ok: false, error: String(e) }));
+  $("testChit").disabled = false; $("testChit").textContent = r && r.ok ? "Printed ✓ Print another test chit" : "Didn't print — try again";
+  refreshPrinter(true);
+};
 
 // ---- start ----
 (async () => {
@@ -220,7 +278,7 @@ chrome.storage.onChanged.addListener(ch => { if (ch.mode) drawMode(); });
   const u = (tab && tab.url) || "";
   plat = /tiktok\.com/.test(u) ? "TT" : /whatnot\.com/.test(u) ? "WN" : /ebay\.com/.test(u) ? "EB" : (st.panelPlat || "TT");
   $("plat").value = plat;
-  drawSound(); drawMode(); drawAll();
+  drawSound(); drawMode(); drawSettings(); drawAll();
   poll();
   setInterval(poll, POLL_MS);
   setInterval(() => { if (data) { drawStatus(); drawAlerts(); } }, 1000);   // keeps the countdowns moving

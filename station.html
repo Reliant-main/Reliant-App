@@ -247,6 +247,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="chit-render.js"></script>
 </head>
 <body>
 <header class="appbar">
@@ -254,7 +255,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   <span class="showbadge" id="showBadge" hidden></span>
   <span class="showname" id="showName"></span>
   <div class="right">
-    <span class="conn" id="printerStatus" title="Which computer is printing chits"><span class="dot" id="pDot"></span><span id="pTxt">Chit printer: checking…</span></span>
+    <span class="conn" id="printerStatus" title="Where chits are printing"><span class="dot" id="pDot"></span><span id="pTxt">Chit printer: checking…</span></span>
     <span class="conn" id="conn"><span class="dot" id="connDot"></span><span id="connTxt">Connecting…</span></span>
     <label class="colors"><span class="lab">Colors</span><select id="themeSel" aria-label="Colors"></select></label>
     <a class="avatar" id="avatar" href="index.html" title="Back to the Workspace">R</a>
@@ -266,7 +267,14 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   <div class="titlerow">
     <div><div class="crumb">Shows › Ticket System</div><h1>Ticket System</h1></div>
   <div class="printbar">
-    <label class="chk">App
+    <label class="chk">Studio
+      <select id="studioPick" aria-label="Which studio this page follows" title="Pick the studio this page is for. It follows that studio's show as soon as it goes live.">
+        <option value="">Any studio</option>
+        <option value="Studio 1">Studio 1</option>
+        <option value="Studio 2">Studio 2</option>
+      </select>
+    </label>
+    <label class="chk more">App
       <select id="platPick" aria-label="Which app this page follows" title="Pick the app this studio streams on. The page only shows and prints that app's shows.">
         <option value="">All apps</option>
         <option value="WN">Whatnot only</option>
@@ -279,7 +287,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     </label>
     <label class="chk more"><input type="checkbox" id="follow" checked> Switch to a new show automatically</label>
     <span class="sp"></span>
-    <label class="chk"><input type="checkbox" id="printer"> This computer prints chits <span id="helperNote" style="color:var(--ink-3, #888);font-size:13px" hidden></span></label>
+    <label class="chk more" title="Sale chits print on each studio's show computer, from the Page Reader. Tick this only if that computer can't print: this computer then prints any chit the show computer didn't."><input type="checkbox" id="printer"> Backup: print chits from this computer <span id="helperNote" style="color:var(--ink-3, #888);font-size:13px" hidden></span></label>
     <label class="chk">Chits
       <select id="chitMode" aria-label="When chits print">
         <option value="sale">At the sale</option>
@@ -339,7 +347,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       <button class="btn small" type="button" id="lyClose" aria-label="Close">✕</button></div>
     <div class="dlgGrid">
       <div class="prevBox">
-        <div class="prevStage" id="prevStage"><iframe id="prevFrame" title="Chit preview" tabindex="-1"></iframe></div>
+        <div class="prevStage" id="prevStage"><img id="prevImg" alt="Chit preview" style="display:block;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>
         <label class="chk"><input type="checkbox" id="lyPrevTitle" checked> Preview with a book title</label>
         <p class="sub" id="lySize"></p>
       </div>
@@ -355,6 +363,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
           <div class="cr"><label for="lyLayout">Layout</label><select id="lyLayout"><option value="side">Buyer # on the left</option><option value="stacked">Buyer # and price on top</option><option value="ticket">Buyer # and price on the left, details on the right</option></select></div>
           <div class="cr"><label for="lyNumFont">Buyer # font</label><select id="lyNumFont"></select></div>
           <div class="cr"><label for="lyTextFont">Text font</label><select id="lyTextFont"></select></div>
+          <div class="cr"><label class="chk"><input type="checkbox" id="lyFit"> Fill the label (sizes picked for each chit)</label></div>
           <div class="cr"><label class="chk"><input type="checkbox" id="lyBorder"> Border around the chit</label></div>
         </fieldset>
         <fieldset><legend>What prints</legend>
@@ -364,6 +373,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
           <div class="fr" data-f="price"><span>Price</span><input type="checkbox" data-k="show"><input type="number" data-k="size" step="0.5" min="5" max="40"><input type="checkbox" data-k="bold"><span></span></div>
           <div class="fr" data-f="title"><span>Book title</span><input type="checkbox" data-k="show"><input type="number" data-k="size" step="0.5" min="5" max="20"><input type="checkbox" data-k="bold"><select data-k="lines" aria-label="Title lines"><option value="1">1 line</option><option value="2">2 lines</option><option value="3">3 lines</option></select></div>
           <div class="fr" data-f="date"><span>Date / time</span><input type="checkbox" data-k="show"><input type="number" data-k="size" step="0.5" min="5" max="20"><input type="checkbox" data-k="bold"><select data-k="format" aria-label="Date format"><option value="datetime24">Date + time (24-hour)</option><option value="time24">Time only (24-hour)</option><option value="datetime">Date + time</option><option value="time">Time only</option><option value="date">Date only</option></select></div>
+          <p class="sub" id="lyFitNote">With “Fill the label” on, each chit sizes its text to fill the label, so sizes here are ignored. Short names print large; long names get smaller and wrap.</p>
           <p class="sub">The book title only prints on chits printed after a scan.</p>
         </fieldset>
       </div>
@@ -446,42 +456,50 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     if (mb) mb.onclick = () => { const o = document.querySelector(".printbar").classList.toggle("open"); mb.setAttribute("aria-expanded", String(o)); mb.textContent = o ? "Fewer settings ▴" : "More settings ▾"; };
   })();
 
+  let waitingNew = null;   // { app, since }: this studio's show computer is on a new show that has no sale yet
   let shows = [], showId = null, sales = [], items = [], buyers = [], sameArmed = false, results = [], lastSaleTouched = null, lastQuery = "", practiceJust = false;
 
   // ---------------------------------------------------------------- settings
-  $("printer").checked = store.get("printer", false);
+  $("printer").checked = store.get("backupPrinter", false);   // a new setting: off everywhere until someone ticks it
   $("chitMode").value = store.get("chitMode", "sale");
   $("follow").checked = store.get("follow", true);
-  $("printer").onchange = () => { store.set("printer", $("printer").checked); refocus(); };
+  $("printer").onchange = () => { store.set("backupPrinter", $("printer").checked); refocus(); };
   $("chitMode").onchange = () => { store.set("chitMode", $("chitMode").value); refocus(); };
   $("follow").onchange = () => { store.set("follow", $("follow").checked); refocus(); };
   $("platPick").value = store.get("plat", "");
+  $("studioPick").value = store.get("studio", "");
+  $("studioPick").onchange = async () => { store.set("studio", $("studioPick").value); shows = []; showId = null; waitingNew = null; store.set("show", null); sameArmed = false; await loadShows(); await loadShow(); watchReaders().catch(() => {}); refocus(); };
   $("platPick").onchange = async () => { store.set("plat", $("platPick").value); shows = []; showId = null; store.set("show", null); sameArmed = false; await loadShows(); await loadShow(); refocus(); };
-  $("showPick").onchange = () => { showId = +$("showPick").value || null; store.set("show", showId); sameArmed = false; loadShow(); refocus(); };
+  $("showPick").onchange = () => { showId = +$("showPick").value || null; if (showId) waitingNew = null; store.set("pickedByHand", !!showId); store.set("show", showId); sameArmed = false; loadShow(); refocus(); };
 
   const setMsg = (t, kind) => { $("msg").textContent = t; $("msg").className = "msg" + (kind ? " " + kind : ""); };
   const refocus = () => setTimeout(() => { if ($("layoutDlg").open) return; const a = document.activeElement; if (!a || a === document.body || a.tagName === "BUTTON") $("scan").focus(); }, 0);
 
   // ---------------------------------------------------------------- data
   async function loadShows() {
-    const { data: all, error } = await sb.from("live_shows").select("id,platform_code,platform_show_id,title,is_practice,created_at").order("created_at", { ascending: false }).limit(60);
+    const { data: all, error } = await sb.from("live_shows").select("id,platform_code,platform_show_id,title,is_practice,created_at,studio").order("created_at", { ascending: false }).limit(60);
     if (error) { setMsg("Couldn't load shows: " + error.message, "bad"); return; }
     // App lock: a studio's page only lists (and follows) its own app's shows. Practice shows stay visible everywhere,
     // but the page only jumps to a new practice show when this page made it.
-    const plat = $("platPick").value;
-    const data = all.filter(s => !plat || s.platform_code === plat || s.is_practice).slice(0, 25);
-    const follow = data.filter(s => !s.is_practice || practiceJust);
+    const plat = $("platPick").value, studio = $("studioPick").value;
+    // a studio's page lists its own shows (and older shows from before studios were recorded)
+    const data = all.filter(s => s.is_practice || ((!plat || s.platform_code === plat) && (!studio || !s.studio || s.studio === studio))).slice(0, 25);
+    const follow = data.filter(s => (!s.is_practice || practiceJust) && (!studio || s.studio === studio || s.is_practice));
     const newest = follow[0] ? follow[0].id : (data[0] && data[0].id);
     const hadNew = shows.length && follow[0] && !shows.some(s => s.id === follow[0].id);
     shows = data;
-    if (!showId || !shows.some(s => s.id === showId) || (hadNew && $("follow").checked)) {
+    if (waitingNew && $("follow").checked && !hadNew) {
+      // the studio's new show has no sale yet: stay on the empty new show instead of last show's sales
+      showId = null;
+    } else if (!showId || !shows.some(s => s.id === showId) || (hadNew && $("follow").checked)) {
       const saved = store.get("show", null);
       showId = (hadNew && $("follow").checked) ? newest : (shows.some(s => s.id === saved) ? saved : newest || null);
     }
-    $("showPick").innerHTML = shows.length ? shows.map(s => `<option value="${s.id}">${esc(showLabel(s))}</option>`).join("") : `<option value="">${plat ? "No " + esc(PLAT[plat]) + " shows yet" : "No shows yet"}</option>`;
-    if (showId) $("showPick").value = String(showId);
+    const newOpt = waitingNew && !showId ? `<option value="">New ${esc(waitingNew.app)} show · waiting for its first sale</option>` : "";
+    $("showPick").innerHTML = newOpt + (shows.length ? shows.map(s => `<option value="${s.id}">${esc(showLabel(s))}</option>`).join("") : (newOpt ? "" : `<option value="">${plat ? "No " + esc(PLAT[plat]) + " shows yet" : "No shows yet"}</option>`));
+    if (showId) $("showPick").value = String(showId); else if (newOpt) $("showPick").value = "";
   }
-  const showLabel = s => (PLAT[s.platform_code] || s.platform_code) + " · " + (s.title || ("started " + new Date(s.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })));
+  const showLabel = s => (s.studio ? s.studio + " · " : "") + (PLAT[s.platform_code] || s.platform_code) + " · " + (s.title || ("started " + new Date(s.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })));
 
   async function loadShow() {
     if (!showId) { sales = []; items = []; buyers = []; draw(); return; }
@@ -529,7 +547,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
         <span class="who"><div class="user">${b ? esc(b.username || b.display_name || "Buyer") : "Buyer not sent by the platform"}</div>
         <div class="meta">${money(priceOf(t))} · ${tm(saleTime(t))}${sameArmed ? " · " + itemsOf(t).length + " book" + (itemsOf(t).length === 1 ? "" : "s") + " so far" : ""}</div></span>`;
     } else {
-      card.innerHTML = `<span class="lbl">Next scan goes to</span><span class="wait">${sameArmed ? "No sale has a book yet." : showId ? "Waiting for the next sale…" : "No show yet. Sales appear here as soon as they happen."}</span>`;
+      card.innerHTML = `<span class="lbl">Next scan goes to</span><span class="wait">${sameArmed ? "No sale has a book yet." : showId ? "Waiting for the next sale…" : (waitingNew ? `New ${esc(waitingNew.app)} show is live. Waiting for its first sale (buyer #1).` : "No show yet. Sales appear here as soon as they happen.")}</span>`;
     }
 
     const live = sales.filter(s => !isCancelled(s));
@@ -637,7 +655,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   const queue = []; let printing = false; const queued = new Set();
   // Chit layout: saved in the database (app_settings "chit_layout") so every station prints the same way.
   const CHIT_DEFAULT = {
-    width: 2, height: 1, margin: 0.06, layout: "side", numFont: "Arial Black", textFont: "Arial",
+    width: 2, height: 1, margin: 0.06, layout: "side", numFont: "Arial Black", textFont: "Arial", fit: true,
     number: { show: true, size: 36, bold: true },
     user: { show: true, size: 9, bold: true, lines: 2 },
     price: { show: true, size: 13, bold: true },
@@ -670,46 +688,14 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     if (f === "date") return d.toLocaleDateString([], { month: "numeric", day: "numeric", year: "2-digit" });
     return dt(t);
   }
-  function chitDoc(c, d) {
-    // d: { number, user, price, title, date, cancelled }
-    const W = +c.width || 2, H = +c.height || 1, M = Math.max(0, +c.margin || 0), rot = c.rotate === "cw" || c.rotate === "ccw" ? c.rotate : "";
-    const st = (f, font) => `font-family:${fam(font)};font-size:${+f.size}pt;font-weight:${f.bold ? 800 : 400};`;
-    const numSize = d.number.length > 3 ? +c.number.size * 0.78 : +c.number.size;
-    const clamp = n => `overflow:hidden;display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;word-break:break-word;`;
-    let num = c.number.show ? `<div class="n" style="font-family:${fam(c.numFont)};font-size:${numSize}pt;font-weight:${c.number.bold ? 900 : 400};line-height:.95">${esc(d.number)}</div>` : "";
-    const user = c.user.show ? `<div class="u" style="${st(c.user, c.textFont)}line-height:1.15;${clamp(c.user.lines || 2)}">${esc(d.user)}</div>` : "";
-    const price = c.price.show ? `<div class="p" style="${st(c.price, c.textFont)}line-height:1.1">${esc(d.price)}</div>` : "";
-    const title = c.title.show && d.title ? `<div class="t" style="${st(c.title, c.textFont)}line-height:1.12;${(c.title.lines || 1) > 1 ? clamp(c.title.lines) : "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"}">${esc(d.title)}</div>` : "";
-    const date = c.date.show || d.cancelled ? `<div class="d" style="${st(c.date, c.textFont)}line-height:1.1">${c.date.show ? esc(d.date) : ""}${d.cancelled ? " · CANCELLED" : ""}</div>` : "";
-    if (c.layout === "ticket" && num) num = num.replace(">#", ">");   // the underline marks the buyer number, as on the sketch
-    const body = c.layout === "ticket"
-      ? `<div class="tk"><div class="tl">${num}${price}</div><div class="tr">${user}${title}${date}</div></div>`
-      : c.layout === "stacked"
-      ? `<div class="row">${num}${price}</div>${user}${title}${date}`
-      : `<div class="side">${num}<div class="col">${user}${price}</div></div>${title}${date}`;
-    return `<!doctype html><html><head><meta charset="utf-8"><style>
-      @page { size: ${rot ? H : W}in ${rot ? W : H}in; margin: 0; }
-      html, body { margin: 0; padding: 0; background: #fff; }
-      body { width: ${rot ? H : W}in; height: ${rot ? W : H}in; overflow: hidden; color: #000; position: relative; }
-      .c { box-sizing: border-box; width: ${W}in; height: ${H}in; ${rot === "cw" ? `position:absolute;top:0;left:0;transform-origin:0 0;transform:translateX(${H}in) rotate(90deg);` : rot === "ccw" ? `position:absolute;top:0;left:0;transform-origin:0 0;transform:translateY(${W}in) rotate(-90deg);` : ""} padding: ${M}in ${M + 0.02}in; display: flex; flex-direction: column; gap: .02in; ${c.border ? "border: 1.5pt solid #000;" : ""} }
-      .side { flex: 1; min-height: 0; display: flex; gap: .08in; align-items: center; }
-      .side .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-      .row { display: flex; justify-content: space-between; align-items: center; gap: .08in; }
-      .row .p { text-align: right; }
-      .c > .u { flex: 1; min-height: 0; }
-      .tk { flex: 1; min-height: 0; display: flex; gap: .08in; }
-      .tk .tl { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; }
-      .tk .tl .n { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .08em; }
-      .tk .tr { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .02in; }
-    </style></head><body><div class="c">${body}</div></body></html>`;
-  }
   function chitData(sale, withTitle) {
     const b = buyerOf(sale), its = itemsOf(sale);
     return { number: b ? "#" + b.buyer_number : "?", user: b ? (b.username || b.display_name || "Buyer") : "No buyer",
              price: sale.transaction_type === "giveaway" ? "GIVEAWAY" : money(priceOf(sale)), title: withTitle && its.length ? its.map(itemTitle).join(" + ") : "",
              date: fmtDate(saleTime(sale), chit.date.format), cancelled: isCancelled(sale) };
   }
-  const chitHtml = (sale, withTitle) => chitDoc(effective(chit), chitData(sale, withTitle));
+  // drawn by chit-render.js, the same engine the show computer's Page Reader prints with
+  const chitArt = (sale, withTitle) => RelChit.render(effective(chit), chitData(sale, withTitle));
   function enqueue(sale, kind) {
     const key = sale.id + ":" + kind;
     if (queued.has(key)) return;
@@ -724,8 +710,13 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       const { sale, kind, reprint } = queue.shift();
       try {
         await loadChit(false);
-        if (!reprint) await sb.rpc("live_mark_printed", { p_sale: sale.id, p_kind: kind });
-        await printNow(chitHtml(sale, kind === "title"));
+        if (!reprint) {
+          // only the first computer to claim a chit prints it (the show computer usually already has)
+          const { data: got, error } = await sb.rpc("live_claim_chit", { p_sale: sale.id, p_kind: kind });
+          if (error) throw error;
+          if (!got) continue;
+        }
+        await printNow(await chitArt(sale, kind === "title"));
       } catch (e) { setMsg("A chit didn't print: " + (e.message || e), "bad"); }
     }
     printing = false;
@@ -747,38 +738,23 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     } catch { helper = null; }
     showHelper();
   }
-  async function chitPng(html) {
-    const m = /@page \{ size: ([\d.]+)in ([\d.]+)in/.exec(html), w = m ? +m[1] : 2, h = m ? +m[2] : 1;
-    const xhtml = new XMLSerializer().serializeToString(new DOMParser().parseFromString(html, "text/html").documentElement);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 96}" height="${h * 96}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
-    const img = new Image();
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    await img.decode();
-    const DPI = 203, cw = Math.round(w * DPI), ch = Math.round(h * DPI);   // the Star TSP700II prints 203 dots per inch
-    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
-    const g = cv.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch); g.drawImage(img, 0, 0, cw, ch);
-    const px = g.getImageData(0, 0, cw, ch), d = px.data;   // pure black and white, so the thermal printer doesn't speckle
-    for (let i = 0; i < d.length; i += 4) { const v = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 < 170 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-    g.putImageData(px, 0, 0);
-    return { png: cv.toDataURL("image/png").split(",")[1], width: w, height: h };
-  }
-  async function helperPrint(html) {
-    const r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(await chitPng(html)), signal: AbortSignal.timeout(15000) });
+  async function helperPrint(art) {
+    const r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ png: art.png, width: art.width, height: art.height }), signal: AbortSignal.timeout(15000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || "no answer");
   }
-  async function printNow(html) {
+  async function printNow(art) {
     if (helper) {
-      try { await helperPrint(html); refocus(); return; }
+      try { await helperPrint(art); refocus(); return; }
       catch (e) {
         helper = null; showHelper();
         setMsg("The Reliant Chit Printer didn't print this chit (" + (e.message || e) + "), so it went to the print window.", "bad");
       }
     }
-    return browserPrint(html);
+    return browserPrint(art);
   }
-  function browserPrint(html) {
+  function browserPrint(art) {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page { size: ${art.width}in ${art.height}in; margin: 0; } html, body { margin: 0; padding: 0; } img { display: block; width: ${art.width}in; height: ${art.height}in; }</style></head><body><img src="data:image/png;base64,${art.png}"></body></html>`;
     return new Promise(res => {
       const f = $("printFrame");
       f.onload = () => {
@@ -818,7 +794,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       }
     }
   }
-  const printSale = s => { if (!s) return; const kind = $("chitMode").value === "scan" && itemsOf(s).length ? "title" : (itemsOf(s).length && $("chitMode").value === "both" ? "title" : "sale"); printNow(chitHtml(s, kind === "title")); };
+  const printSale = async s => { if (!s) return; const kind = $("chitMode").value === "scan" && itemsOf(s).length ? "title" : (itemsOf(s).length && $("chitMode").value === "both" ? "title" : "sale"); await loadChit(false); printNow(await chitArt(s, kind === "title")); };
   $("sales").onclick = e => { const b = e.target.closest("button[data-print]"); if (b) printSale(sales.find(s => s.id === +b.dataset.print)); };
   $("reprint").onclick = () => { printSale(sales.find(s => s.id === lastSaleTouched) || sales[sales.length - 1]); };
 
@@ -838,6 +814,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   function fillForm() {
     $("lyW").value = draft.width; $("lyH").value = draft.height; $("lyM").value = draft.margin; $("lyRot").value = draft.rotate || "none";
     $("lyLayout").value = draft.layout; $("lyNumFont").value = draft.numFont; $("lyTextFont").value = draft.textFont; $("lyBorder").checked = !!draft.border;
+    $("lyFit").checked = draft.fit !== false;
     document.querySelectorAll("#layoutForm .fr").forEach(row => {
       const f = draft[row.dataset.f];
       row.querySelectorAll("[data-k]").forEach(el => { const k = el.dataset.k; if (el.type === "checkbox") el.checked = !!f[k]; else el.value = f[k]; });
@@ -848,6 +825,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     draft.width = Math.min(4, Math.max(1, num("lyW", 2))); draft.height = Math.min(6, Math.max(.5, num("lyH", 1))); draft.margin = Math.min(.5, Math.max(0, num("lyM", .06)));
     draft.rotate = $("lyRot").value;
     draft.layout = $("lyLayout").value; draft.numFont = $("lyNumFont").value; draft.textFont = $("lyTextFont").value; draft.border = $("lyBorder").checked;
+    draft.fit = $("lyFit").checked;
     document.querySelectorAll("#layoutForm .fr").forEach(row => {
       const f = draft[row.dataset.f];
       row.querySelectorAll("[data-k]").forEach(el => {
@@ -859,25 +837,22 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       });
     });
   }
-  function drawPreview() {
+  let prevN = 0;
+  async function drawPreview() {
+    const n = ++prevN;
     const turned = draft.rotate === "cw" || draft.rotate === "ccw";
-    const f = $("prevFrame"), wPx = (turned ? draft.height : draft.width) * 96, hPx = (turned ? draft.width : draft.height) * 96;
-    f.style.width = wPx + "px"; f.style.height = hPx + "px";
+    document.querySelectorAll('#layoutForm .fr [data-k="size"]').forEach(el => el.disabled = draft.fit !== false);
+    $("lyFitNote").hidden = draft.fit === false;
+    const art = await RelChit.render(draft, sampleData($("lyPrevTitle").checked), { noPng: true });
+    if (n !== prevN) return;
+    const wPx = art.width * 96, hPx = art.height * 96;
     const stageW = Math.max(200, $("prevStage").clientWidth - 36);
     const scale = Math.max(1, Math.min(4, stageW / wPx, 360 / hPx));
-    f.style.transform = `scale(${scale})`;
+    const img = $("prevImg");
+    img.src = art.canvas.toDataURL ? art.canvas.toDataURL("image/png") : URL.createObjectURL(await art.canvas.convertToBlob());
+    img.style.width = (wPx * scale) + "px"; img.style.height = (hPx * scale) + "px";
     $("prevStage").style.height = (hPx * scale + 36) + "px";
-    const sizeNote = `Chit ${draft.width} × ${draft.height} in${turned ? `, turned to print on a ${draft.height} × ${draft.width} in page` : ""}, shown ${scale.toFixed(1)}× larger.`;
-    $("lySize").textContent = sizeNote; $("lySize").style.color = "";
-    f.onload = () => {
-      // Warn when something is cut off, so it's caught here instead of on a printed chit.
-      try {
-        const doc = f.contentDocument, c = doc.querySelector(".c");
-        const cut = c.scrollHeight > c.clientHeight + 1 || [...doc.querySelectorAll(".u,.side")].some(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1);
-        if (cut) { $("lySize").textContent = "Some text doesn't fit and gets cut off. Make a size smaller, turn something off, or use fewer lines."; $("lySize").style.color = "var(--warnfg)"; }
-      } catch {}
-    };
-    f.srcdoc = chitDoc(draft, sampleData($("lyPrevTitle").checked));
+    $("lySize").textContent = `Chit ${draft.width} × ${draft.height} in${turned ? `, turned to print on a ${draft.height} × ${draft.width} in page` : ""}, shown ${scale.toFixed(1)}× larger. This is exactly what prints.`;
   }
   const canEdit = () => { const m = meRef(); return !!m && (m.role === "owner" || m.role === "manager"); };
   $("layoutBtn").onclick = async () => {
@@ -894,7 +869,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   const closeLayout = () => { $("layoutDlg").close(); refocus(); };
   $("lyClose").onclick = $("lyCancel").onclick = closeLayout;
   $("lyReset").onclick = () => { draft = { ...clone(CHIT_DEFAULT), ...LABEL_DEFAULT }; fillForm(); drawPreview(); $("lyMsg").textContent = "Back to the default layout. Save to keep it."; $("lyMsg").className = "msg"; };
-  $("lyTest").onclick = () => { readForm(); printNow(chitDoc({ ...draft }, sampleData($("lyPrevTitle").checked))); $("lyMsg").textContent = "Test chit sent to this computer's printer."; $("lyMsg").className = "msg ok"; };
+  $("lyTest").onclick = async () => { readForm(); printNow(await RelChit.render({ ...draft }, sampleData($("lyPrevTitle").checked))); $("lyMsg").textContent = "Test chit sent to this computer's printer."; $("lyMsg").className = "msg ok"; };
   $("lySave").onclick = async () => {
     readForm();
     store.set("label", { width: draft.width, height: draft.height, margin: draft.margin, rotate: draft.rotate });
@@ -998,13 +973,19 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     $("printer").addEventListener("change", retrack);
     $("platPick").addEventListener("change", retrack);
   }
+  let showPrinters = [];
   function drawPrinter() {
     const box = $("printerStatus");
     const all = pres ? Object.values(pres.presenceState()).flat() : [];
-    // Only count printers following the same app as this page (each studio has its own printer).
+    // Only count backup printers following the same app as this page (each studio has its own printer).
     const myPlat = $("platPick").value;
     const printers = all.filter(p => p.printer && (!myPlat || !p.plat || p.plat === myPlat));
     box.className = "conn";
+    if (showPrinters.length) {
+      const sp = showPrinters[0], name = sp.studio || sp.code_label || "the show computer";
+      if (sp.printer_ok === false) { $("pDot").className = "dot down"; box.classList.add("bad"); $("pTxt").textContent = `${name}'s chit printer isn't answering` + (printers.length ? " (backup printer on)" : ""); return; }
+      $("pDot").className = "dot live"; $("pTxt").textContent = `Chits print at ${name}` + (sp.printer_name ? ` (${sp.printer_name})` : "") + (printers.length ? " · backup on" : ""); return;
+    }
     if (!printers.length) { $("pDot").className = "dot down"; box.classList.add("bad"); $("pTxt").textContent = "No computer is printing chits"; return; }
     const hidden = printers.filter(p => !p.visible), names = [...new Set(printers.map(p => p.device))].join(" + ");
     if (hidden.length === printers.length) { $("pDot").className = "dot warn"; box.classList.add("warn"); $("pTxt").textContent = `Chits print on ${names}, but its station window is hidden (chits may be late)`; return; }
@@ -1019,6 +1000,29 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   // running, the bar turns red (with a sound) so the crew switches to one lot per purchase right away.
   const READER_QUIET_S = 90, CHECKIN_LATE_S = 75, SHOW_OVER_S = 30 * 60, WAITING_S = 30 * 60;   // heard longer ago than WAITING_S = an earlier show
   let readerWasBad = false;
+  const KEEP_OPEN = { TT: "Keep the LIVE dashboard open on the Auction tab.", EB: "Keep the event's host dashboard open (the #001, #002… listing rows).", WN: "Keep the Whatnot live page open." };
+  // Follow the studio's show computer: the moment it's on a new show (before its first sale), this page
+  // leaves last show's sales and waits for buyer #1; once the new show has sales, it opens that show.
+  function followStudio(rows) {
+    if (!$("follow").checked || (!$("studioPick").value && !$("platPick").value)) return;
+    const r = rows.filter(x => x.show_key).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+    if (!r) return;
+    const app = PLAT[r.platform_code] || r.platform_code;
+    if (r.live_show_id) {
+      if (waitingNew || r.live_show_id !== showId) {
+        const known = shows.some(s => s.id === r.live_show_id);
+        // a show this page hasn't listed yet, or the one it's waiting for, gets opened (a show picked by hand is left alone)
+        if (waitingNew || !known || !store.get("pickedByHand", false)) {
+          waitingNew = null; showId = r.live_show_id; store.set("show", showId); store.set("pickedByHand", false); sameArmed = false;
+          loadShows().then(loadShow);
+        }
+      }
+    } else if (!waitingNew || waitingNew.key !== r.show_key) {
+      waitingNew = { app, key: r.show_key, since: Date.now() };
+      showId = null; store.set("show", null); store.set("pickedByHand", false); sameArmed = false;
+      loadShows().then(loadShow);
+    }
+  }
   const ago = s => s < 60 ? `${Math.max(0, Math.round(s))}s` : `${Math.round(s / 60)} min`;
   async function watchReaders() {
     const [{ data: st }, { data: rows, error }] = await Promise.all([
@@ -1029,8 +1033,13 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     if (error) { bar.hidden = true; return; }
     let src = st && st.value; if (typeof src === "string") { try { src = JSON.parse(src); } catch { src = {}; } }   // stored as text
     src = src || {};
-    const plat = $("platPick").value, now = Date.now();
-    const live = (rows || []).filter(r => src[r.platform_code] === "page" && (!plat || r.platform_code === plat)
+    const plat = $("platPick").value, studio = $("studioPick").value, now = Date.now();
+    const mine = r => studio ? r.studio === studio : (!plat || r.platform_code === plat);
+    // show computers printing chits for this page's studio (they report their chit printer every ~20 s)
+    showPrinters = (rows || []).filter(r => mine(r) && r.print_on && (now - Date.parse(r.updated_at)) / 1000 < CHECKIN_LATE_S);
+    drawPrinter();
+    followStudio((rows || []).filter(r => mine(r) && (now - Date.parse(r.updated_at)) / 1000 < CHECKIN_LATE_S));
+    const live = (rows || []).filter(r => src[r.platform_code] === "page" && mine(r)
                                       && (now - Date.parse(r.updated_at)) / 1000 < SHOW_OVER_S);
     if (!live.length) { bar.hidden = true; readerWasBad = false; return; }
     let worst = "ok";
@@ -1044,8 +1053,8 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
       // Red only for real failures: the live page can't be found, or sales stopped coming in mid-show.
       // Before the first sale of a show (nothing heard yet, or only from an earlier show) it's yellow: waiting.
       if (hb > CHECKIN_LATE_S) { level = "bad"; text = `Can't find the ${app} live page${who} (last seen ${ago(hb)} ago). The computer, Chrome, or the ${app} tab may be closed or asleep.`; }
-      else if (heard == null || heard > WAITING_S) { level = "warn"; text = `Waiting for sales information from the ${app} page${who}. Keep the LIVE dashboard open on the Auction tab.`; }
-      else if (heard > READER_QUIET_S) { level = "bad"; text = `Stopped reading sales from the ${app} page${who} ${ago(heard)} ago. Keep the LIVE dashboard open on the Auction tab.`; }
+      else if (heard == null || heard > WAITING_S) { level = "warn"; text = `Waiting for sales information from the ${app} page${who}. ${KEEP_OPEN[r.platform_code] || ""}`; }
+      else if (heard > READER_QUIET_S) { level = "bad"; text = `Stopped reading sales from the ${app} page${who} ${ago(heard)} ago. ${KEEP_OPEN[r.platform_code] || ""}`; }
       else if (r.feed_missing > 0) { level = "warn"; text = `${r.feed_missing} ${app} sale${r.feed_missing === 1 ? "" : "s"} not in the Ticket System yet (resending)${listed}`; }
       else if (r.page_visible === false) { level = "warn"; text = `${app} page reader${who}: the ${app} tab is hidden, so Chrome may slow it down. Keep it showing.${listed}`; }
       else text = `${app} page reader${who}: hearing ${app} (${ago(heard)} ago)${listed}`;

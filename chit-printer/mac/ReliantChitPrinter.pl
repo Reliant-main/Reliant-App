@@ -21,7 +21,7 @@ use File::Copy qw(copy move);
 use POSIX qw(strftime);
 use File::Path qw(make_path);
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 my $PORT        = 17861;
 my %ALLOWED     = ('https://reliant-main.github.io' => 1);
 my $HOME        = $ENV{HOME} || '/tmp';
@@ -202,7 +202,8 @@ sub read_request {
 sub handle {
   my ($c, $r) = @_;
   my $origin = $r->{headers}{origin};
-  my $ok_origin = $origin && $ALLOWED{$origin};
+  # the Ticket System page, or a Chrome extension on this computer (the Reliant Page Reader prints sale chits itself)
+  my $ok_origin = $origin && ($ALLOWED{$origin} || $origin =~ /^chrome-extension:\/\/[a-p]{32}$/);
   my $reply_to = $ok_origin ? $origin : undef;
   my ($path) = split /\?/, $r->{path};
   $path //= '/';

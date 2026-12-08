@@ -4,7 +4,7 @@
     {
       "id": "chit-printer",
       "name": "Reliant Chit Printer (Windows)",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kind": "windows",
       "file": "chit-printer/reliant-chit-printer.zip",
       "where": "The Windows computer connected to the chit printer (Star TSP700II).",
@@ -17,6 +17,7 @@
         "In the Ticket System, tick This computer prints chits. The note “no print window” appears within 30 seconds."
       ],
       "changes": [
+        "1.2.0 (Dec 7): also takes chits from the Reliant Page Reader on this computer, so a show computer prints its own sale chits the moment each sale comes in.",
         "1.1.0 (Nov 25): updates itself from the App.",
         "1.0.0 (Nov 21): first version."
       ]
@@ -24,7 +25,7 @@
     {
       "id": "chit-printer-mac",
       "name": "Reliant Chit Printer (Mac)",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "kind": "mac",
       "file": "chit-printer/reliant-chit-printer-mac.zip",
       "where": "A Mac connected to the chit printer, as a backup to the Windows computer. Use Google Chrome for the Ticket System on it.",
@@ -39,17 +40,18 @@
         "Open the Ticket System in Google Chrome, tick This computer prints chits, and print a test chit."
       ],
       "changes": [
+        "1.1.0 (Dec 7): also takes chits from the Reliant Page Reader on this Mac, so a show computer prints its own sale chits the moment each sale comes in.",
         "1.0.0 (Nov 25): first Mac version."
       ]
     },
     {
       "id": "page-reader",
       "name": "Reliant Page Reader",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "kind": "chrome",
       "file": "extension/reliant-page-reader.zip",
       "where": "The computer that runs the live show page (TikTok, Whatnot or eBay) in Chrome.",
-      "what": "Reads sales off the live page and sends them to the Ticket System. Its menu opens the Reliant Tickets sidebar.",
+      "what": "Reads sales off the live page, makes Ticket System tickets, and prints each sale's chit on this computer's chit printer. Its sidebar shows the show's sales, buyer history, payments and whether each chit printed.",
       "updates": "Chrome can't update it by itself yet. Its menu says “Update available” when there's a newer one; then follow the update steps.",
       "steps": [
         "Download it and unzip it into a folder you'll keep (for example Documents\\Reliant Page Reader).",
@@ -63,9 +65,11 @@
         "In Chrome, go to chrome://extensions and click the round arrow on Reliant Page Reader. Its connection stays."
       ],
       "changes": [
+        "0.8.0 (Dec 7): prints each sale's chit on this computer the moment the sale comes in (no delay from a hidden tab); chits fill the label; set this computer's studio once, and the Ticket System page follows that studio's show from the moment it goes live. The sidebar shows Chit printed or Chit didn't print for every sale.",
         "0.7.0 (Dec 7): reads eBay Live. Turn it to Reading on the event's host dashboard (the page with the #001, #002… listing rows); each lot won gets a ticket at the gavel and updates to paid when eBay marks it paid.",
         "0.6.0 (Nov 30): reads Whatnot. Every auction win gets a ticket at the gavel, so a buyer whose payment fails still gets a chit; Whatnot's own order attaches to the same ticket.",
-        "0.5.1 (Nov 28): yellow \u201cWaiting for sales information\u201d before the first sale; red only for real failures. Start a new show clears the old show right away.", "0.5.0 (Nov 25): TikTok LIVE giveaway winners come in as giveaway tickets.",
+        "0.5.1 (Nov 28): yellow “Waiting for sales information” before the first sale; red only for real failures. Start a new show clears the old show right away.",
+        "0.5.0 (Nov 25): TikTok LIVE giveaway winners come in as giveaway tickets.",
         "0.4.1 (Nov 25): shows its version and “Update available” in its menu.",
         "0.4.0 (Nov 20): Reliant Tickets sidebar."
       ]
@@ -80,7 +84,8 @@
       "what": "Reads each CashMonkey scan, shows the colored station banner, and adds stream and accept books to inventory.",
       "updates": "Its banner rules come from the App every 20 minutes, so most changes need no download. Chrome can't update the helper itself yet; its menu says “Update available” when there's a newer one, then follow the update steps.",
       "changes": [
-        "0.6.7 (Dec 2): kids books go to BOARD BOOKS (board-book binding), PICTURE BOOKS or CHAPTER BOOKS; teen books go by genre.", "0.6.6 (Nov 25): shows its version and “Update available” in its menu.",
+        "0.6.7 (Dec 2): kids books go to BOARD BOOKS (board-book binding), PICTURE BOOKS or CHAPTER BOOKS; teen books go by genre.",
+        "0.6.6 (Nov 25): shows its version and “Update available” in its menu.",
         "0.6.5: the version in use on Nov 25.",
         "0.6.3 (Nov 20): Amazon sticker barcodes; Show this computer's code."
       ],

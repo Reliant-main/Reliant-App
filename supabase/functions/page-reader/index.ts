@@ -9,7 +9,12 @@
 //              on it, so the Ticket System can warn when the reader goes quiet or a sale didn't arrive.
 //   panel      the sidebar's view of the current show for one app (sales, buyer numbers, payment status, reader status)
 //   buyer      one buyer's purchases this show and earlier shows on the same app, open requests and life events
-//   reprint    Print another chit: the computer that prints chits picks it up
+//   reprint    Print another chit: the computer that prints chits picks it up (when the show computer doesn't print)
+//   claim      the show computer is about to print a sale's chit: only the first to claim a sale prints it
+//   unclaim    that print failed, so the chit is free for a backup printer to print
+//   layout     the saved chit layout, so the show computer prints the same chit as the Ticket System
+// Every request may carry "studio" (Studio 1 / Studio 2, set once on each show computer): the show is stamped
+// with it, so each studio's Ticket System page follows its own show.
 // Whatnot runs with both: the page reader makes the ticket at the gavel (so a buyer whose payment fails still gets
 // a chit), in the same show as Whatnot's official orders, and record_live_order attaches the official order to it.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -30,6 +35,11 @@ async function sha256(s: string) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const clip = (v: unknown, n: number) => (v == null ? null : String(v).slice(0, n));
+const studioOf = (v: unknown) => { const s = clip(v, 40)?.trim(); return s ? s : null; };
+// a show takes the studio of the first show computer that reports it (later reports don't move it)
+async function stampStudio(showId: number | null, studio: string | null) {
+  if (showId && studio) await db.from("live_shows").update({ studio }).eq("id", showId).is("studio", null);
+}
 const isoOr = (v: unknown, d: string | null) => (v != null && !isNaN(Date.parse(String(v))) ? new Date(String(v)).toISOString() : d);
 
 // app_settings.value is a text column holding JSON, e.g. {"WN": "official", "TT": "page", "EB": "page"}
@@ -56,6 +66,7 @@ Deno.serve(async (req) => {
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad body" }, 400); }
   const platform = String(body?.platform ?? "");
+  const studio = studioOf(body?.studio);
 
   if (body?.type === "hello") return json({ ok: true, sources: await sources() });
 
@@ -108,6 +119,10 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc("record_live_order", { p_platform: platform, p_order: order });
     if (error) return json({ error: error.message }, 500);
     if (data?.sale_id && !data?.matched) await db.from("live_sales").update({ source: "page" }).eq("id", data.sale_id).like("platform_order_id", "PAGE-%");
+    if (data?.sale_id && studio) {
+      const { data: sl } = await db.from("live_sales").select("live_show_id").eq("id", data.sale_id).maybeSingle();
+      await stampStudio(sl?.live_show_id ?? null, studio);
+    }
     return json({ ok: true, ...data });
   }
 
@@ -118,8 +133,11 @@ Deno.serve(async (req) => {
     let showId: number | null = null;
     let missing: string[] = [];
     if (showKey) {
-      const { data: sh } = await db.from("live_shows").select("id").eq("platform_code", platform).eq("platform_show_id", `PAGE-${showKey}`).maybeSingle();
+      // Whatnot's shows are kept under Whatnot's own livestream id (shared with its official orders)
+      const wn = platform === "WN" ? /^WN-([0-9a-f-]{36})-/.exec(showKey) : null;
+      const { data: sh } = await db.from("live_shows").select("id").eq("platform_code", platform).eq("platform_show_id", wn ? wn[1] : `PAGE-${showKey}`).maybeSingle();
       showId = sh?.id ?? null;
+      await stampStudio(showId, studio);
     }
     const src = await sources();
     if (ids.length && src[platform] === "page") {
@@ -138,7 +156,8 @@ Deno.serve(async (req) => {
       code_id: row.id, platform_code: platform, code_label: clip(row.label, 120), show_key: showKey, live_show_id: showId,
       feed_seen_at: isoOr(body?.feed_seen_at, null), feed_total: feedTotal, feed_missing: missing.length,
       page_visible: body?.visible === false ? false : true, sent_count: sent, page_url: clip(body?.url, 500),
-      updated_at: new Date().toISOString(),
+      studio, print_on: body?.printer?.on === true, printer_ok: body?.printer?.on === true ? body?.printer?.ok === true : null,
+      printer_name: clip(body?.printer?.name, 120), updated_at: new Date().toISOString(),
     });
     return json({ ok: true, missing: missing.slice(0, 200) });
   }
@@ -170,6 +189,32 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc("reader_reprint", { p_platform: platform, p_sale: id });
     if (error) return json({ error: error.message }, 500);
     return json({ ok: !data?.error, ...data });
+  }
+
+  if (body?.type === "claim" || body?.type === "unclaim") {
+    if (!PLATFORMS.has(platform)) return json({ error: "unknown platform" }, 400);
+    const id = Number(body?.sale_id);
+    if (!Number.isInteger(id) || id <= 0) return json({ error: "missing sale" }, 400);
+    if (body.type === "claim") {
+      // only a sale from the last hour, and only if nothing has printed it yet
+      const { data, error } = await db.from("live_sales").update({ chit_printed_at: new Date().toISOString() })
+        .eq("id", id).eq("platform_code", platform).is("chit_printed_at", null)
+        .gte("received_at", new Date(Date.now() - 3600_000).toISOString()).select("id");
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, claimed: !!(data && data.length) });
+    }
+    // the print failed: free the chit again (only one claimed in the last 5 minutes)
+    const { error } = await db.from("live_sales").update({ chit_printed_at: null })
+      .eq("id", id).eq("platform_code", platform).gte("chit_printed_at", new Date(Date.now() - 300_000).toISOString());
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (body?.type === "layout") {
+    const { data } = await db.from("app_settings").select("value").eq("key", "chit_layout").maybeSingle();
+    let look: unknown = null;
+    try { look = data?.value ? JSON.parse(String(data.value)) : null; } catch { look = null; }
+    return json({ ok: true, look });
   }
 
   return json({ error: "unknown request" }, 400);

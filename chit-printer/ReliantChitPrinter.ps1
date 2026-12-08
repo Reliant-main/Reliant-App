@@ -1,7 +1,7 @@
 # Reliant Chit Printer (Windows)
 # Runs quietly in the background and prints Ticket System chits straight to the chit printer,
 # with no print window. It only listens on this computer (127.0.0.1) and only accepts chits
-# from the Reliant Ticket System page.
+# from the Reliant Ticket System page and the Reliant Page Reader extension on this computer.
 #
 #   Install (and start):  double-click "Install Reliant Chit Printer.bat"
 #   Remove:               powershell -ExecutionPolicy Bypass -File ReliantChitPrinter.ps1 -Uninstall
@@ -11,7 +11,7 @@
 
 param([switch]$Install, [switch]$Uninstall)
 
-$Version = '1.1.0'
+$Version = '1.2.0'
 $Port = 17861
 $AllowedOrigins = @('https://reliant-main.github.io')
 $AppDir = Join-Path $env:LOCALAPPDATA 'ReliantChitPrinter'
@@ -272,7 +272,8 @@ function Read-Request($client) {
 function Handle-Request($req) {
   $st = $req.Stream
   $origin = $req.Headers['origin']
-  $okOrigin = $origin -and ($AllowedOrigins -contains $origin)
+  # the Ticket System page, or a Chrome extension on this computer (the Reliant Page Reader prints sale chits itself)
+  $okOrigin = $origin -and (($AllowedOrigins -contains $origin) -or ($origin -match '^chrome-extension://[a-p]{32}$'))
   $replyTo = if ($okOrigin) { $origin } else { $null }
   $path = ($req.Path -split '\?')[0]
 

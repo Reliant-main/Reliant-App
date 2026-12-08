@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Reliant Page Reader",
-  "version": "0.7.0",
-  "description": "Reads sales off your Whatnot, TikTok and eBay live pages and sends them to the Reliant Ticket System. The Reliant Tickets sidebar shows the show's sales, buyer history and payments.",
+  "version": "0.8.0",
+  "description": "Reads sales off your Whatnot, TikTok and eBay live pages, sends them to the Reliant Ticket System, and prints each sale's chit on this computer's chit printer. The Reliant Tickets sidebar shows the show's sales, buyer history and payments.",
   "permissions": [
     "storage",
     "sidePanel"
@@ -11,7 +11,8 @@
     "https://*.whatnot.com/*",
     "https://*.tiktok.com/*",
     "https://*.ebay.com/*",
-    "https://vmpysxfmfyvwheqbuicj.supabase.co/*"
+    "https://vmpysxfmfyvwheqbuicj.supabase.co/*",
+    "http://127.0.0.1:17861/*"
   ],
   "background": {
     "service_worker": "bg.js"

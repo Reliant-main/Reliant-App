@@ -45,6 +45,10 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   details summary { cursor: pointer; color: var(--dim); font-weight: 600; }
   .note { color: var(--dim); font-size: 12px; }
+  .printline { font-size: 12px; font-weight: 600; padding: 0 2px; }
+  .printline.ok { color: var(--ok); } .printline.bad { color: var(--bad); background: var(--badbg); border: 2px solid var(--bad); border-radius: 8px; padding: 6px 8px; } .printline.dim { color: var(--dim); font-weight: 400; } .printline.warn { color: var(--warn); }
+  .pr { font-weight: 600; } .pr.ok { color: var(--ok); } .pr.bad { color: var(--bad); } .pr.wait { color: var(--warn); }
+  .cr { display: flex; gap: 6px; align-items: center; } .cr label { flex: 1; } .cr input[type=number], .cr select { width: 110px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
 </style></head>
 <body>
 <header>
@@ -54,6 +58,7 @@
     <button id="sound" class="small" title="Sound for failed payments and when the reader stops hearing the app">Sound off</button>
   </div>
   <div class="status" id="status">Connecting…</div>
+  <div class="printline" id="printLine"></div>
 </header>
 <main>
   <section id="alertsBox" hidden><div class="lbl">Payments</div><div class="alerts" id="alerts"></div></section>
@@ -66,7 +71,19 @@
       <div class="row"><button data-mode="off">Off</button><button data-mode="learn">Learning</button><button data-mode="read">Reading</button></div>
       <div class="note" id="modeNote"></div>
       <div class="row"><button id="newShow" title="Buyer numbers start again at 1. A stream restart within 45 minutes carries on in the same show by itself.">Start a new show</button></div>
-      <div class="note">Chits print on the computer with “This computer prints chits” ticked in the Ticket System. Print another chit sends the chit there.</div>
+      <div class="note">Sale chits print on this computer as each sale comes in. If this computer doesn't print, a backup printer in the Ticket System prints them instead.</div>
+    </div>
+    <div class="card" style="margin-top:6px">
+      <div class="lbl">This computer</div>
+      <div class="cr"><label for="studioSel">Studio</label><select id="studioSel"><option value="">Not set</option><option value="Studio 1">Studio 1</option><option value="Studio 2">Studio 2</option></select></div>
+      <label class="row"><input type="checkbox" id="printChits"> Print sale chits on this computer</label>
+      <div class="lbl" style="margin-top:4px">Label on this computer's chit printer</div>
+      <div class="cr"><label for="lbW">Width (in)</label><input type="number" id="lbW" step="0.05" min="1" max="4"></div>
+      <div class="cr"><label for="lbH">Height (in)</label><input type="number" id="lbH" step="0.05" min="0.5" max="6"></div>
+      <div class="cr"><label for="lbM">Edge space (in)</label><input type="number" id="lbM" step="0.01" min="0" max="0.5"></div>
+      <div class="cr"><label for="lbR">Turn the chit</label><select id="lbR"><option value="none">Don't turn</option><option value="cw">Turn right</option><option value="ccw">Turn left</option></select></div>
+      <div class="row"><button id="testChit">Print a test chit</button><button id="lbReset" class="small">Use the Ticket System's label size</button></div>
+      <div class="note" id="lbNote">The look of the chit (layout, fonts, what prints) is set in the Ticket System under Chit layout, for every computer.</div>
     </div>
   </details>
 </main>

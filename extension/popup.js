@@ -10,7 +10,8 @@ async function draw() {
   $("connState").className = code && connected ? "ok" : "dim";
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   $("modeHelp").textContent = HELP[mode];
-  const rows = [["Learning samples sent", stats.captures || 0], ["Tickets made", stats.sales || 0], ["Payment updates sent", stats.updates || 0], ["Skipped (official feed in use)", stats.skipped || 0], ["Not in the Ticket System yet", stats.missing || 0], ["Problems", stats.errors || 0]];
+  drawPrinter();
+  const rows = [["Learning samples sent", stats.captures || 0], ["Tickets made", stats.sales || 0], ["Chits printed here", stats.printed || 0], ["Payment updates sent", stats.updates || 0], ["Skipped (official feed in use)", stats.skipped || 0], ["Not in the Ticket System yet", stats.missing || 0], ["Problems", stats.errors || 0]];
   let html = rows.map(([a, b]) => `<span class="dim">${a}</span><b>${b}</b>`).join("");
   if (stats.lastSale) html += `<span class="dim" style="grid-column:1/-1">Last: ${esc(stats.lastSale)}</span>`;
   if (stats.lastSkip) html += `<span class="dim" style="grid-column:1/-1">${esc(stats.lastSkip)}</span>`;
@@ -57,6 +58,27 @@ $("newShow").onclick = async () => {
 $("openPanel").onclick = async () => {
   try { const w = await chrome.windows.getCurrent(); await chrome.sidePanel.open({ windowId: w.id }); window.close(); }
   catch (e) { $("tab").textContent = "Couldn't open the sidebar. Update Chrome, then try again."; }
+};
+// ---- this computer: studio and chit printing ----
+async function drawPrinter(force) {
+  const r = await chrome.runtime.sendMessage({ type: "printerStatus", force: !!force }).catch(() => null);
+  if (!r || !r.ok) return;
+  $("studio").value = r.studio || "";
+  $("printChits").checked = r.printChits;
+  const el = $("printState");
+  const say = (cls, t) => { el.className = cls; el.textContent = t; };
+  if (r.printChits && !r.helper.ok) say("bad", r.helper.error + " Chits won't print until it's running.");
+  else if (!r.studio) say("warn", "Pick this computer's studio, so its Ticket System page follows its show.");
+  else if (!r.printChits) say("dim", "Chits don't print here. A backup printer in the Ticket System can print them.");
+  else say("ok", `${r.studio}: chits print here, on ${r.helper.name}, as each sale comes in.`);
+}
+$("studio").onchange = async () => { await chrome.storage.local.set({ studio: $("studio").value }); drawPrinter(); };
+$("printChits").onchange = async () => { await chrome.storage.local.set({ printChits: $("printChits").checked }); drawPrinter(true); };
+$("testChit").onclick = async () => {
+  $("testChit").disabled = true; $("testChit").textContent = "Printing…";
+  const r = await chrome.runtime.sendMessage({ type: "printTest" }).catch(e => ({ ok: false, error: String(e) }));
+  $("testChit").disabled = false; $("testChit").textContent = r && r.ok ? "Printed. Print another test chit" : "Didn't print. Try again";
+  if (!(r && r.ok)) { $("printState").className = "bad"; $("printState").textContent = (r && r.error) || "Didn't print."; } else drawPrinter(true);
 };
 $("reset").onclick = async () => { await chrome.storage.local.set({ stats: {} }); draw(); };
 chrome.storage.onChanged.addListener(draw);

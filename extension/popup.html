@@ -25,6 +25,17 @@
     <button id="connect">Connect</button>
   </section>
   <section>
+    <div class="lbl">This computer</div>
+    <div class="row">
+      <select id="studio" title="Which studio this computer runs shows in. Set once." style="background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px">
+        <option value="">Studio: not set</option><option value="Studio 1">Studio 1</option><option value="Studio 2">Studio 2</option>
+      </select>
+    </div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="printChits" style="width:auto"> Print sale chits on this computer</label>
+    <div id="printState" class="dim">Checking the chit printer…</div>
+    <button id="testChit">Print a test chit</button>
+  </section>
+  <section>
     <div class="lbl">Mode</div>
     <div class="row">
       <button data-mode="off">Off</button>
