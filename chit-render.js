@@ -9,7 +9,7 @@
 //
 //   const out = await RelChit.render(look, data)    // look: the saved chit layout + this computer's label
 //   out.png (base64), out.width / out.height (inches, as the printer gets the page), out.canvas
-//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
+//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way; order: order number, shown on lots)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
 (function (root) {
   const DPI = 203;
   const IN = v => v * DPI, PT = v => v / 72 * DPI;
@@ -161,24 +161,29 @@
       const rowU = ch * gv("top", .36, .15, .7), rowD = (ch - rowU) / 2;
       const split = gv("split", .58, .3, .8);
       const num = number.replace(/^#/, "");
-      // a lot with 2+ books gets its count as a smaller number just below the buyer #
-      const books = Math.floor(+d.books || 0), supT = books >= 2 ? String(books) : "";
-      const SUP = gv("sup", .45, .25, .7);   // the count's height, as a share of the buyer #'s height
-      // centering: the buyer # (and the count under it) sit in the middle of the top-left block
+      // order number at the bottom of the left column: on lots (2+ books) it prints white on a black bar,
+      // so a multi-book order stands out; on single books only when look.grid.orderAll is on
+      const books = Math.floor(+d.books || 0), lot = books >= 2;
+      const orderT = d.order && (lot || G.orderAll) ? String(d.order) : "";
       const mid = G.center !== false;
       const cX = (t, x, w) => mid ? x + Math.max(0, (w - t.w) / 2) : x;
-      const nH = ch * (price ? split : 1), pH = ch - nH;
-      const sGap = gap * 1.4, numH = supT ? (nH - gap - sGap) / (1 + SUP) : nH - gap;
-      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, numH, cap("number")) : null;
-      const st = nt && supT ? fitLine(M, supT, numFont, wt("number"), lw, nt.h * SUP, 0) : null;
-      const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
-      if (nt) {
-        const block = nt.h + (st ? sGap + st.h : 0);
-        const ny = mid ? cy + Math.max(0, (nH - block) / 2) : cy;
-        ops.push(c => drawLine(c, nt, cX(nt, cx, lw), ny));
-        if (st) ops.push(c => drawLine(c, st, mid ? cx + Math.max(0, (lw - st.w) / 2) : cx, ny + nt.h + sGap));
+      let nH, pH, oH = 0;
+      if (orderT) { oH = ch * gv("order", .2, .12, .35); nH = (ch - oH) * split; pH = ch - oH - nH; }
+      else { nH = ch * (price ? split : 1); pH = ch - nH; }
+      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, nH - gap, cap("number")) : null;
+      const pt = price ? fitLine(M, price, txt, wt("price"), lw, orderT ? pH - gap * .5 : ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
+      if (nt) ops.push(c => drawLine(c, nt, cX(nt, cx, lw), mid ? cy + Math.max(0, (nH - nt.h) / 2) : cy));
+      if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), orderT ? cy + nH + Math.max(0, (pH - pt.h) / 2) : (mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h)));
+      if (orderT) {
+        const pad = lot ? gap * .5 : 0;
+        const ot = fitLine(M, orderT, txt, 800, lw - pad * 2, oH - pad * 2 - gap * .3, 0);
+        if (ot) ops.push(c => {
+          const by = cy + ch - oH + gap * .3, bh = oH - gap * .3;
+          if (lot) { c.fillRect(cx, by, lw, bh); c.fillStyle = "#fff"; }
+          drawLine(c, ot, cX(ot, cx + pad, lw - pad * 2), by + (bh - ot.h) / 2);
+          c.fillStyle = "#000";
+        });
       }
-      if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h));
       const uw = cx + cw - mx;
       const ut = user ? fitWrapped(M, user, txt, wt("user"), uw, rowU - gap * .5, uLines, cap("user")) : null;
       if (ut) ops.push(c => drawWrapped(c, ut, mx, cy + Math.max(0, (rowU - ut.h) / 2), mid ? uw : 0));
