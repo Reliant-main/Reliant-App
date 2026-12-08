@@ -147,12 +147,15 @@
       //   |         |  date      | [slot 1] |
       //   |  price  |  time      | [slot 2] |
       // The two slots on the right are kept empty for a logo or QR code later. A cancelled chit says CANCELLED there.
-      const lw = cw * .32, mw = cw * .40, g2 = gap * 1.5;
+      // look.grid tunes the proportions (fractions of the label); anything missing uses the default
+      const G = look.grid || {}, gv = (k, dflt, lo, hi) => Math.min(hi, Math.max(lo, +G[k] || dflt));
+      const lw = cw * gv("left", .32, .15, .6), mw = cw * gv("mid", .40, .15, .7), g2 = gap * 1.5;
       const mx = cx + lw + g2, rx = cx + lw + mw + g2;
-      const rowU = ch * .36, rowD = (ch - rowU) / 2;
+      const rowU = ch * gv("top", .36, .15, .7), rowD = (ch - rowU) / 2;
+      const split = gv("split", .58, .3, .8);
       const num = number.replace(/^#/, "");
-      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? .58 : 1) - gap, cap("number")) : null;
-      const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? .30 : .5), cap("price")) : null;
+      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? split : 1) - gap, cap("number")) : null;
+      const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
       if (nt) ops.push(c => drawLine(c, nt, cx, cy));
       if (pt) ops.push(c => drawLine(c, pt, cx, cy + ch - pt.h));
       const uw = cx + cw - mx;
@@ -166,7 +169,7 @@
       const cellW = mw - g2, cellH = rowD - gap * .5;
       const dCap = cap("date") || 0;
       // date and time share one size so they line up
-      const both = [dPart, tPart].filter(Boolean).map(s => fitLine(M, s, txt, wt("date"), cellW * .8, cellH * .5, dCap));
+      const both = [dPart, tPart].filter(Boolean).map(s => fitLine(M, s, txt, wt("date"), cellW * gv("date", .8, .3, 1), cellH * .5, dCap));
       const px = both.length ? Math.min(...both.map(t => t.px)) : 0;
       const at = s => s ? (() => { const r = M(s, txt, wt("date"), px); return { text: s, px, w: r.w, asc: r.asc, desc: r.desc, h: r.asc + r.desc, font: txt, weight: wt("date") }; })() : null;
       const dtt = at(dPart), tmt = at(tPart);
