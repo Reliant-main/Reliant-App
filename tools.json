@@ -65,7 +65,7 @@
         "In Chrome, go to chrome://extensions and click the round arrow on Reliant Page Reader. Its connection stays."
       ],
       "changes": [
-        "0.8.1 (Dec 8): the new grid chit layout (buyer # and price on the left; username, date and time on the right, each centered in its space; a lot's book count under the buyer #; space kept on the right for a logo or QR code later).",
+        "0.8.1 (Dec 8): the new grid chit layout (buyer # and price on the left; username, date and time on the right, each centered in its space; a lot's order # in white on a black bar; space kept on the right for a logo or QR code later).",
         "0.8.0 (Dec 7): prints each sale's chit on this computer the moment the sale comes in (no delay from a hidden tab); chits fill the label; set this computer's studio once, and the Ticket System page follows that studio's show from the moment it goes live. The sidebar shows Chit printed or Chit didn't print for every sale.",
         "0.7.0 (Dec 7): reads eBay Live. Turn it to Reading on the event's host dashboard (the page with the #001, #002… listing rows); each lot won gets a ticket at the gavel and updates to paid when eBay marks it paid.",
         "0.6.0 (Nov 30): reads Whatnot. Every auction win gets a ticket at the gavel, so a buyer whose payment fails still gets a chit; Whatnot's own order attaches to the same ticket.",
