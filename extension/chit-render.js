@@ -9,7 +9,7 @@
 //
 //   const out = await RelChit.render(look, data)    // look: the saved chit layout + this computer's label
 //   out.png (base64), out.width / out.height (inches, as the printer gets the page), out.canvas
-//   data: { number: "#12", user, price: "$5.00", title, date, cancelled, books }   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
+//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
 (function (root) {
   const DPI = 203;
   const IN = v => v * DPI, PT = v => v / 72 * DPI;
@@ -134,7 +134,7 @@
     const user = on("user") ? String(d.user || "") : "";
     const price = on("price") ? String(d.price || "") : "";
     const title = on("title") && d.title ? String(d.title) : "";
-    const dateText = [on("date") ? String(d.date || "") : "", d.cancelled ? "CANCELLED" : ""].filter(Boolean).join(" · ");
+    const dateText = on("date") ? String(d.date || "") : "";   // a chit never says CANCELLED; a payment that didn't clear gets the warning sign (grid)
     const uLines = Math.max(1, +(look.user && look.user.lines) || 2), tLines = Math.max(1, +(look.title && look.title.lines) || 1);
     const ops = [];
 
@@ -153,7 +153,7 @@
       //   | buyer # |  username (across)    |
       //   |         |  date      | [slot 1] |
       //   |  price  |  time      | [slot 2] |
-      // Right side: the top slot says CANCELLED on a cancelled chit; the bottom slot holds the logo (an "R" for now). Room for a QR code later.
+      // Right side: the top slot shows a warning sign when the payment didn't clear; the bottom slot holds the logo (an "R" for now). Room for a QR code later.
       // look.grid tunes the proportions (fractions of the label); anything missing uses the default
       const G = look.grid || {}, gv = (k, dflt, lo, hi) => Math.min(hi, Math.max(lo, +G[k] || dflt));
       const lw = cw * gv("left", .32, .15, .6), mw = cw * gv("mid", .40, .15, .7), g2 = gap * 1.5;
@@ -202,9 +202,18 @@
         const lt = fitLine(M, typeof G.logo === "string" && G.logo ? G.logo : "R", G.logoFont || "Georgia", 800, cx + cw - rx, rowD * .85, 0);
         if (lt) ops.push(c => drawLine(c, lt, rx + Math.max(0, (cx + cw - rx - lt.w) / 2), y2 + Math.max(0, (rowD - lt.h) / 2)));
       }
-      if (d.cancelled) {
-        const xt = fitLine(M, "CANCELLED", txt, 800, cx + cw - rx, rowD * .6, 0);
-        if (xt) ops.push(c => drawLine(c, xt, cX(xt, rx, cx + cw - rx), y1 + (rowD - xt.h) / 2));
+      // payment didn't clear (failed, or the sale was voided for it): a warning sign, a black triangle with a white "!", in the top-right slot
+      if (d.unpaid || d.cancelled) {
+        const sw = cx + cw - rx, side = Math.min(sw, rowD * .95 / .87), th = side * .87;
+        const x0 = rx + (sw - side) / 2, y0 = y1 + (rowD - th) / 2;
+        ops.push(c => {
+          c.beginPath(); c.moveTo(x0 + side / 2, y0); c.lineTo(x0 + side, y0 + th); c.lineTo(x0, y0 + th); c.closePath(); c.fill();
+          c.fillStyle = "#fff";
+          const bw = side * .11, bx = x0 + side / 2 - bw / 2;
+          c.fillRect(bx, y0 + th * .32, bw, th * .36);
+          c.beginPath(); c.arc(x0 + side / 2, y0 + th * .80, bw * .62, 0, Math.PI * 2); c.fill();
+          c.fillStyle = "#000";
+        });
       }
     } else if (ticket) {
       // left: buyer # on top, price at the bottom · right: username on top, title and date at the bottom

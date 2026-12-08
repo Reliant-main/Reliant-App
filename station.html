@@ -692,7 +692,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     const b = buyerOf(sale), its = itemsOf(sale);
     return { number: b ? "#" + b.buyer_number : "?", user: b ? (b.username || b.display_name || "Buyer") : "No buyer",
              price: sale.transaction_type === "giveaway" ? "GIVEAWAY" : money(priceOf(sale)), title: withTitle && its.length ? its.map(itemTitle).join(" + ") : "",
-             date: fmtDate(saleTime(sale), chit.date.format), cancelled: isCancelled(sale),
+             date: fmtDate(saleTime(sale), chit.date.format), unpaid: isCancelled(sale) || sale.status === "payment_failed",
              books: its.length > 1 ? its.length : 0 };   // lot count (raised by the buyer #) once a lot's books are scanned to the sale
   }
   // drawn by chit-render.js, the same engine the show computer's Page Reader prints with
@@ -809,7 +809,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     const d = s ? chitData(s, withTitle) : { number: "#12", user: "✨pagesandpeonies🌸", price: "$12.00", title: "", date: fmtDate(new Date().toISOString(), draft.date.format), cancelled: false };
     if (withTitle && !d.title) d.title = "A Lady's Guide to Fortune-Hunting";
     d.date = fmtDate(s ? saleTime(s) : new Date().toISOString(), draft.date.format);
-    d.cancelled = false;
+    d.cancelled = false; d.unpaid = false;
     return d;
   }
   function fillForm() {
