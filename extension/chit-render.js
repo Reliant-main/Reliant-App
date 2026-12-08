@@ -9,7 +9,7 @@
 //
 //   const out = await RelChit.render(look, data)    // look: the saved chit layout + this computer's label
 //   out.png (base64), out.width / out.height (inches, as the printer gets the page), out.canvas
-//   data: { number: "#12", user, price: "$5.00", title, date, cancelled }
+//   data: { number: "#12", user, price: "$5.00", title, date, cancelled, books }   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
 (function (root) {
   const DPI = 203;
   const IN = v => v * DPI, PT = v => v / 72 * DPI;
@@ -161,13 +161,30 @@
       const rowU = ch * gv("top", .36, .15, .7), rowD = (ch - rowU) / 2;
       const split = gv("split", .58, .3, .8);
       const num = number.replace(/^#/, "");
-      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? split : 1) - gap, cap("number")) : null;
+      // a lot with 2+ books gets the count up by the buyer #, like an exponent (8³)
+      const books = Math.floor(+d.books || 0), supT = books >= 2 ? String(books) : "";
+      const SUP = gv("sup", .45, .25, .7);   // the count's size next to the buyer #
+      let nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? split : 1) - gap, cap("number")) : null;
+      let st = null;
+      if (nt && supT) {
+        // shrink the buyer # until it and the count fit side by side
+        for (let i = 0; i < 30; i++) {
+          st = fitLine(M, supT, numFont, wt("number"), 9999, 9999, nt.px * SUP);
+          if (nt.w + gap * .4 + st.w <= lw || nt.px <= 8) break;
+          nt = fitLine(M, num, numFont, wt("number"), lw, ch, nt.px * .95);
+        }
+      }
       const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
       // "center" (on by default): each piece sits in the middle of its own block, across and up-down
       const mid = G.center !== false;
       const cX = (t, x, w) => mid ? x + Math.max(0, (w - t.w) / 2) : x;
       const nH = ch * (price ? split : 1), pH = ch - nH;
-      if (nt) ops.push(c => drawLine(c, nt, cX(nt, cx, lw), mid ? cy + Math.max(0, (nH - nt.h) / 2) : cy));
+      if (nt) {
+        const full = nt.w + (st ? gap * .4 + st.w : 0);
+        const nx = mid ? cx + Math.max(0, (lw - full) / 2) : cx, ny = mid ? cy + Math.max(0, (nH - nt.h) / 2) : cy;
+        ops.push(c => drawLine(c, nt, nx, ny));
+        if (st) ops.push(c => drawLine(c, st, nx + nt.w + gap * .4, ny));
+      }
       if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h));
       const uw = cx + cw - mx;
       const ut = user ? fitWrapped(M, user, txt, wt("user"), uw, rowU - gap * .5, uLines, cap("user")) : null;
