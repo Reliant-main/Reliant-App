@@ -98,7 +98,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
 <div class="wrap">
   <header class="top">
     <div>
-      <span class="eyebrow">Executive · Owners only</span>
+      <span class="eyebrow">Executive · Private to Rico</span>
       <h1>Rico · Notes</h1>
       <div class="status"><span class="sdot" id="dot"></span><span id="statusText">Loading…</span></div>
     </div>
@@ -161,7 +161,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
 <script>
 (() => {
   "use strict";
-  const LIST = "Rico";
+  const LIST = "Rico", RICO = "ec0a2668-49a0-4d4e-87f3-8d4b87633366";   // only Rico's account sees this list (also enforced in the database)
   const $ = id => document.getElementById(id);
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -191,7 +191,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
         const { data: s } = await sb.auth.getSession();
         if (!s.session) { $("loading").hidden = true; setStatus("err", "Not signed in"); showMsg("Sign in on the App home screen first.", true); return; }
         D.me = await q(sb.rpc("my_staff"));
-        if (!D.me || D.me.role !== "owner") { $("loading").hidden = true; setStatus("err", "Owners only"); showMsg("Notes are for owner accounts only.", true); return; }
+        if (!D.me || D.me.role !== "owner" || D.me.id !== RICO) { $("loading").hidden = true; setStatus("err", "Private"); showMsg("This to-do list is private to Rico's account.", true); return; }
         listen();
       }
       const since = new Date(Date.now() - 14 * 864e5).toISOString();

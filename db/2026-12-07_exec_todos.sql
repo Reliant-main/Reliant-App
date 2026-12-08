@@ -24,3 +24,10 @@ create trigger exec_todos_touch before update on public.exec_todos for each row 
 grant select, insert, update, delete on public.exec_todos to authenticated;
 revoke all on public.exec_todos from anon;
 alter publication supabase_realtime add table public.exec_todos;
+
+-- 2026-12-07: private to Rico's account only
+alter table public.exec_todos add column if not exists staff_id uuid not null default 'ec0a2668-49a0-4d4e-87f3-8d4b87633366' references public.staff(id);
+drop policy if exists owners_all on public.exec_todos;
+create policy own_list on public.exec_todos for all
+  using (is_owner() and staff_id = (select s.id from public.staff s where s.user_id = auth.uid() and s.active))
+  with check (is_owner() and staff_id = (select s.id from public.staff s where s.user_id = auth.uid() and s.active));

@@ -319,7 +319,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   const NAV = [
     { id: "home", label: "Home", icon: I.home },
     { id: "executive", label: "Executive", icon: I.exec, roles: ["owner"], kids: [
-      { label: "Rico · Notes", url: "notes.html" },
+      { label: "Rico · Notes", url: "notes.html", only: "ec0a2668-49a0-4d4e-87f3-8d4b87633366" },   // Rico's own list, hidden from the other owners
       { label: "Calendar", url: "executive.html" },
       { label: "Alerts", url: "executive.html", scroll: "#alertsPanel" },
       { label: "Quick show review", url: "executive.html", scroll: ".review" } ] },
@@ -382,7 +382,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   const saveOpen = () => { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openGrps])); } catch {} };
 
   function drawNav(me) {
-    navFor = NAV.filter(g => allowed(g, me.role)).map(g => ({ ...g, kids: (g.kids || []).filter(k => allowed(k, me.role)) }))
+    navFor = NAV.filter(g => allowed(g, me.role)).map(g => ({ ...g, kids: (g.kids || []).filter(k => allowed(k, me.role) && (!k.only || k.only === me.id)) }))
       .filter(g => g.id === "home" || g.kids.length);
     $("nav").innerHTML = navFor.map(g => g.id === "home"
       ? `<div class="navgrp" data-g="home"><button type="button" class="navbtn" data-home>${svg(g.icon)}<span class="lab">Home</span></button></div>`
@@ -549,7 +549,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     $("hHello").textContent = `${hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening"}, ${String(me.name || "").split(/[ .]/)[0]}`;
     if (homeBusy || (!force && Date.now() - homeAt < 60000)) return;
     homeBusy = true;
-    const canOrders = ["owner", "manager", "scanner"].includes(me.role), isOwner = me.role === "owner";
+    const canOrders = ["owner", "manager", "scanner"].includes(me.role), isOwner = me.role === "owner", isRico = me.id === "ec0a2668-49a0-4d4e-87f3-8d4b87633366";
     const today = ymdLocal(now);
     const [sh, inv, ord, evs, done, cats, todos] = await Promise.all([
       sb.rpc("shows_export"), sb.rpc("inventory_export"),
@@ -557,7 +557,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       isOwner ? sb.from("exec_events").select("*") : Promise.resolve({}),
       isOwner ? sb.from("exec_event_done").select("event_id,occ_date").eq("occ_date", today) : Promise.resolve({}),
       isOwner ? sb.from("exec_categories").select("*") : Promise.resolve({}),
-      isOwner ? sb.from("exec_todos").select("due_date,pinned").eq("list_owner", "Rico").is("done_at", null) : Promise.resolve({})
+      isRico ? sb.from("exec_todos").select("due_date,pinned").is("done_at", null) : Promise.resolve({})
     ].map(p => Promise.resolve(p).catch(err => ({ error: err }))));
     homeBusy = false; homeAt = Date.now();
 
@@ -574,7 +574,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 
     // shows: last 30 days (same numbers as Shows), recent shows, shows not closed
     const att = [];
-    if (isOwner && todos.data && todos.data.length) {   // Rico's to-do list (Executive › Rico · Notes)
+    if (isRico && todos.data && todos.data.length) {   // Rico's to-do list (Executive › Rico · Notes)
       const lateT = todos.data.filter(t => t.due_date && t.due_date < today).length, dueT = todos.data.filter(t => t.due_date === today || t.pinned).length;
       if (lateT) att.push(["bad", lateT, `Overdue to-do${lateT === 1 ? "" : "s"} for Rico`, "executive:Rico · Notes"]);
       att.push(["warn", dueT || todos.data.length, dueT ? `To-do${dueT === 1 ? "" : "s"} for Rico today` : `Open to-do${todos.data.length === 1 ? "" : "s"} for Rico`, "executive:Rico · Notes"]);
