@@ -9,7 +9,7 @@
 //
 //   const out = await RelChit.render(look, data)    // look: the saved chit layout + this computer's label
 //   out.png (base64), out.width / out.height (inches, as the printer gets the page), out.canvas
-//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way; order: order number, bottom-right)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
+//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way; order: order number, bottom-right)   (books: how many books in the lot)
 (function (root) {
   const DPI = 203;
   const IN = v => v * DPI, PT = v => v / 72 * DPI;
@@ -161,25 +161,19 @@
       const rowU = ch * gv("top", .36, .15, .7), rowD = (ch - rowU) / 2;
       const split = gv("split", .58, .3, .8);
       const num = number.replace(/^#/, "");
-      // a lot (2+ books): the buyer # prints as white digits with a thick black outline, so multi-book orders stand out
-      // (look.grid.lotStyle "box": white digits on a black box instead)
-      const books = Math.floor(+d.books || 0), lot = books >= 2, lotBox = G.lotStyle === "box";
+      // the buyer # prints white on a solid black box on every chit (look.grid.numBox false: plain black digits)
+      const lot = true, lotBox = G.numBox !== false;
       const mid = G.center !== false;
       const cX = (t, x, w) => mid ? x + Math.max(0, (w - t.w) / 2) : x;
       const nH = ch * (price ? split : 1), pH = ch - nH;
-      const pad = lot && lotBox ? gap * .6 : lot ? gap * .25 : 0;
+      const pad = lotBox ? gap * .6 : 0;
       const nt = num ? fitLine(M, num, numFont, wt("number"), lw - pad * 2, nH - gap - pad * 2, cap("number")) : null;
       const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
       if (nt) ops.push(c => {
         const x = cX(nt, cx + pad, lw - pad * 2), y = mid ? cy + Math.max(pad, (nH - nt.h) / 2) : cy + pad;
-        if (lot && lotBox) {
-          c.fillRect(x - pad, y - pad, nt.w + pad * 2, nt.h + pad * 2);
+        if (lotBox) {
+          c.fillRect(cx, y - pad, lw, nt.h + pad * 2);   // the box fills the column's width, so it's the same on every chit
           c.fillStyle = "#fff"; drawLine(c, nt, x, y); c.fillStyle = "#000";
-        } else if (lot) {
-          c.font = `${nt.weight} ${nt.px}px ${fam(nt.font)}`; c.textBaseline = "alphabetic"; c.textAlign = "left";
-          c.lineJoin = "round"; c.lineWidth = Math.max(4, nt.px * .11); c.strokeStyle = "#000";
-          c.strokeText(nt.text, x, y + nt.asc);
-          c.fillStyle = "#fff"; c.fillText(nt.text, x, y + nt.asc); c.fillStyle = "#000";
         } else drawLine(c, nt, x, y);
       });
       if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h));
