@@ -9,7 +9,7 @@
 //
 //   const out = await RelChit.render(look, data)    // look: the saved chit layout + this computer's label
 //   out.png (base64), out.width / out.height (inches, as the printer gets the page), out.canvas
-//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way; order: order number, shown on lots)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
+//   data: { number: "#12", user, price: "$5.00", title, date, unpaid, books }   (unpaid: the payment didn't clear; "cancelled" is read the same way; order: order number, bottom-right)   (books: how many books in the lot; 2+ prints as a small raised number by the buyer #, grid layout)
 (function (root) {
   const DPI = 203;
   const IN = v => v * DPI, PT = v => v / 72 * DPI;
@@ -153,7 +153,7 @@
       //   | buyer # |  username (across)    |
       //   |         |  date      | [slot 1] |
       //   |  price  |  time      | [slot 2] |
-      // Right side: the top slot shows a warning sign when the payment didn't clear; the bottom slot holds the logo (an "R" for now). Room for a QR code later.
+      // Right side: the top slot shows a warning sign when the payment didn't clear; the bottom slot holds the order number.
       // look.grid tunes the proportions (fractions of the label); anything missing uses the default
       const G = look.grid || {}, gv = (k, dflt, lo, hi) => Math.min(hi, Math.max(lo, +G[k] || dflt));
       const lw = cw * gv("left", .32, .15, .6), mw = cw * gv("mid", .40, .15, .7), g2 = gap * 1.5;
@@ -161,29 +161,28 @@
       const rowU = ch * gv("top", .36, .15, .7), rowD = (ch - rowU) / 2;
       const split = gv("split", .58, .3, .8);
       const num = number.replace(/^#/, "");
-      // order number at the bottom of the left column: on lots (2+ books) it prints white on a black bar,
-      // so a multi-book order stands out; on single books only when look.grid.orderAll is on
-      const books = Math.floor(+d.books || 0), lot = books >= 2;
-      const orderT = d.order && (lot || G.orderAll) ? String(d.order) : "";
+      // a lot (2+ books): the buyer # prints as white digits with a thick black outline, so multi-book orders stand out
+      // (look.grid.lotStyle "box": white digits on a black box instead)
+      const books = Math.floor(+d.books || 0), lot = books >= 2, lotBox = G.lotStyle === "box";
       const mid = G.center !== false;
       const cX = (t, x, w) => mid ? x + Math.max(0, (w - t.w) / 2) : x;
-      let nH, pH, oH = 0;
-      if (orderT) { oH = ch * gv("order", .2, .12, .35); nH = (ch - oH) * split; pH = ch - oH - nH; }
-      else { nH = ch * (price ? split : 1); pH = ch - nH; }
-      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, nH - gap, cap("number")) : null;
-      const pt = price ? fitLine(M, price, txt, wt("price"), lw, orderT ? pH - gap * .5 : ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
-      if (nt) ops.push(c => drawLine(c, nt, cX(nt, cx, lw), mid ? cy + Math.max(0, (nH - nt.h) / 2) : cy));
-      if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), orderT ? cy + nH + Math.max(0, (pH - pt.h) / 2) : (mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h)));
-      if (orderT) {
-        const pad = lot ? gap * .5 : 0;
-        const ot = fitLine(M, orderT, txt, 800, lw - pad * 2, oH - pad * 2 - gap * .3, 0);
-        if (ot) ops.push(c => {
-          const by = cy + ch - oH + gap * .3, bh = oH - gap * .3;
-          if (lot) { c.fillRect(cx, by, lw, bh); c.fillStyle = "#fff"; }
-          drawLine(c, ot, cX(ot, cx + pad, lw - pad * 2), by + (bh - ot.h) / 2);
-          c.fillStyle = "#000";
-        });
-      }
+      const nH = ch * (price ? split : 1), pH = ch - nH;
+      const pad = lot && lotBox ? gap * .6 : lot ? gap * .25 : 0;
+      const nt = num ? fitLine(M, num, numFont, wt("number"), lw - pad * 2, nH - gap - pad * 2, cap("number")) : null;
+      const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
+      if (nt) ops.push(c => {
+        const x = cX(nt, cx + pad, lw - pad * 2), y = mid ? cy + Math.max(pad, (nH - nt.h) / 2) : cy + pad;
+        if (lot && lotBox) {
+          c.fillRect(x - pad, y - pad, nt.w + pad * 2, nt.h + pad * 2);
+          c.fillStyle = "#fff"; drawLine(c, nt, x, y); c.fillStyle = "#000";
+        } else if (lot) {
+          c.font = `${nt.weight} ${nt.px}px ${fam(nt.font)}`; c.textBaseline = "alphabetic"; c.textAlign = "left";
+          c.lineJoin = "round"; c.lineWidth = Math.max(4, nt.px * .11); c.strokeStyle = "#000";
+          c.strokeText(nt.text, x, y + nt.asc);
+          c.fillStyle = "#fff"; c.fillText(nt.text, x, y + nt.asc); c.fillStyle = "#000";
+        } else drawLine(c, nt, x, y);
+      });
+      if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h));
       const uw = cx + cw - mx;
       const ut = user ? fitWrapped(M, user, txt, wt("user"), uw, rowU - gap * .5, uLines, cap("user")) : null;
       if (ut) ops.push(c => drawWrapped(c, ut, mx, cy + Math.max(0, (rowU - ut.h) / 2), mid ? uw : 0));
@@ -202,10 +201,10 @@
       const y1 = cy + rowU, y2 = y1 + rowD;
       if (dtt) ops.push(c => drawLine(c, dtt, cX(dtt, mx, cellW), y1 + (rowD - dtt.h) / 2));
       if (tmt) ops.push(c => drawLine(c, tmt, cX(tmt, mx, cellW), y2 + (rowD - tmt.h) / 2));
-      // logo in the bottom-right corner: a plain "R" for now (look.grid.logo: false hides it; an uploaded image can replace it later)
-      if (G.logo !== false) {
-        const lt = fitLine(M, typeof G.logo === "string" && G.logo ? G.logo : "R", G.logoFont || "Georgia", 800, cx + cw - rx, rowD * .85, 0);
-        if (lt) ops.push(c => drawLine(c, lt, rx + Math.max(0, (cx + cw - rx - lt.w) / 2), y2 + Math.max(0, (rowD - lt.h) / 2)));
+      // order number in the bottom-right corner
+      if (d.order) {
+        const ot = fitLine(M, String(d.order), txt, 800, cx + cw - rx, rowD * .6, cap("price") ? cap("price") * .8 : 0);
+        if (ot) ops.push(c => drawLine(c, ot, rx + Math.max(0, (cx + cw - rx - ot.w) / 2), y2 + Math.max(0, (rowD - ot.h) / 2)));
       }
       // payment didn't clear (failed, or the sale was voided for it): a warning sign, a black triangle with a white "!", in the top-right slot
       if (d.unpaid || d.cancelled) {
