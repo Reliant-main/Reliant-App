@@ -31,3 +31,7 @@ drop policy if exists owners_all on public.exec_todos;
 create policy own_list on public.exec_todos for all
   using (is_owner() and staff_id = (select s.id from public.staff s where s.user_id = auth.uid() and s.active))
   with check (is_owner() and staff_id = (select s.id from public.staff s where s.user_id = auth.uid() and s.active));
+
+-- 2026-12-07: document-style checklists (Rico · Notes > Checklists), private to staff_id
+-- see migration exec_checklists: tables exec_checklists, exec_checklist_items (kind section|subhead|note|item),
+-- RLS own_lists / own_items (owner + staff_id = the signed-in person), updated_at triggers, realtime.
