@@ -319,6 +319,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   const NAV = [
     { id: "home", label: "Home", icon: I.home },
     { id: "executive", label: "Executive", icon: I.exec, roles: ["owner"], kids: [
+      { label: "Rico · Notes", url: "notes.html" },
       { label: "Calendar", url: "executive.html" },
       { label: "Alerts", url: "executive.html", scroll: "#alertsPanel" },
       { label: "Quick show review", url: "executive.html", scroll: ".review" } ] },
@@ -550,12 +551,13 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     homeBusy = true;
     const canOrders = ["owner", "manager", "scanner"].includes(me.role), isOwner = me.role === "owner";
     const today = ymdLocal(now);
-    const [sh, inv, ord, evs, done, cats] = await Promise.all([
+    const [sh, inv, ord, evs, done, cats, todos] = await Promise.all([
       sb.rpc("shows_export"), sb.rpc("inventory_export"),
       canOrders ? sb.rpc("orders_export") : Promise.resolve({}),
       isOwner ? sb.from("exec_events").select("*") : Promise.resolve({}),
       isOwner ? sb.from("exec_event_done").select("event_id,occ_date").eq("occ_date", today) : Promise.resolve({}),
-      isOwner ? sb.from("exec_categories").select("*") : Promise.resolve({})
+      isOwner ? sb.from("exec_categories").select("*") : Promise.resolve({}),
+      isOwner ? sb.from("exec_todos").select("due_date,pinned").eq("list_owner", "Rico").is("done_at", null) : Promise.resolve({})
     ].map(p => Promise.resolve(p).catch(err => ({ error: err }))));
     homeBusy = false; homeAt = Date.now();
 
@@ -572,6 +574,11 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 
     // shows: last 30 days (same numbers as Shows), recent shows, shows not closed
     const att = [];
+    if (isOwner && todos.data && todos.data.length) {   // Rico's to-do list (Executive › Rico · Notes)
+      const lateT = todos.data.filter(t => t.due_date && t.due_date < today).length, dueT = todos.data.filter(t => t.due_date === today || t.pinned).length;
+      if (lateT) att.push(["bad", lateT, `Overdue to-do${lateT === 1 ? "" : "s"} for Rico`, "executive:Rico · Notes"]);
+      att.push(["warn", dueT || todos.data.length, dueT ? `To-do${dueT === 1 ? "" : "s"} for Rico today` : `Open to-do${todos.data.length === 1 ? "" : "s"} for Rico`, "executive:Rico · Notes"]);
+    }
     if (sh.data) {
       const D = sh.data;
       const shows = D.shows.map(r => ({ id: r[0], name: r[1], date: r[2], plat: r[3], type: r[4], status: r[5], sold: +r[6] || 0, rev: +r[7] || 0, after: r[14], closed: !!r[15], test: !!r[18] }))

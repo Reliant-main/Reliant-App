@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><script src="theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rico · Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0e1915; --surface: #15231e; --surface-2: #1b2c26; --ink: #eef0ea; --ink-2: #c0c6bd; --muted: #8d978f;
+  --line: rgba(255,255,255,.10); --accent: #7fc7a6; --gilt: #d2a54a;
+  --hi: #e5533d; --lo: #8d978f; --good: #2fbf4f; --bad: #ef6b6b; --warnbg: #3a2e12; --warnfg: #f2c35a; --badbg: #3a1d1d;
+  --f-display: "Libre Caslon Display", Georgia, serif;
+  --f-ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-ui); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 14px clamp(14px, 3vw, 32px) 56px; display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font: 500 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--gilt); }
+h1 { margin: 0; font: 400 34px/1.05 var(--f-display); }
+h2 { margin: 0; font: 400 22px/1.1 var(--f-display); }
+.sub { color: var(--muted); font-size: 13px; }
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; justify-content: space-between; }
+.status { font: 12px var(--f-mono); color: var(--muted); display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.sdot.live { background: #2fa84f; } .sdot.err { background: var(--bad); } .sdot.busy { background: var(--gilt); }
+.btn { font: 500 13px var(--f-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #0b1a14; border-color: var(--accent); font-weight: 600; }
+.btn.danger { color: var(--bad); }
+.btn.sm { padding: 4px 9px; font-size: 12.5px; }
+.btn:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; min-width: 0; }
+.ph { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.ph .grow { flex: 1; }
+.msg { border-radius: 10px; padding: 12px 14px; font-size: 14px; background: var(--warnbg); color: var(--warnfg); }
+.msg.bad { background: var(--badbg); color: var(--bad); }
+.loading { color: var(--muted); padding: 40px 0; text-align: center; }
+.lbl { font: 500 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+input, select, textarea { font: 14px var(--f-ui); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+textarea { width: 100%; min-height: 90px; resize: vertical; line-height: 1.45; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.kpi .v { font: 600 24px/1.15 var(--f-ui); font-variant-numeric: tabular-nums; }
+.kpi.warn .v { color: var(--warnfg); } .kpi.bad .v { color: var(--bad); }
+
+.add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 8px; align-items: center; }
+.add input#qTitle { font-size: 15px; padding: 10px 12px; }
+
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; background: var(--surface-2); border: 1px solid var(--line); border-left: 4px solid var(--pc, var(--line)); border-radius: 9px; padding: 9px 10px; }
+.item.p1 { --pc: var(--hi); } .item.p3 { --pc: transparent; }
+.item .ck { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.item .t { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.item.done .t { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+.item .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.item .meta .pill { font: 500 11px var(--f-mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.item .meta .late { color: var(--bad); font-weight: 600; } .item .meta .today { color: var(--warnfg); font-weight: 600; }
+.item .meta .ai { color: var(--accent); }
+.item .body { white-space: pre-wrap; font-size: 13.5px; color: var(--ink-2); margin-top: 4px; overflow-wrap: anywhere; }
+.item .acts { display: flex; gap: 4px; }
+.item .acts button { background: transparent; border: 1px solid transparent; color: var(--muted); border-radius: 6px; padding: 3px 7px; cursor: pointer; font-size: 13px; }
+.item .acts button:hover { border-color: var(--line); color: var(--ink); }
+.none { color: var(--muted); padding: 12px 4px; text-align: center; font-size: 14px; }
+.grp + .grp { margin-top: 14px; }
+.grp > .lbl { display: block; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 3px; gap: 2px; }
+.seg button { font: 500 13px var(--f-ui); color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+
+dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(560px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.fld { display: flex; flex-direction: column; gap: 4px; }
+.fld label { font-size: 12.5px; color: var(--ink-2); }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dlgfoot { display: flex; gap: 8px; align-items: center; } .dlgfoot .grow { flex: 1; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.err { color: var(--bad); font-size: 13px; min-height: 1em; }
+
+@media (max-width: 700px) {
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .add { grid-template-columns: 1fr 1fr; }
+  .add input#qTitle { grid-column: 1 / -1; }
+  .row3 { grid-template-columns: 1fr; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="eyebrow">Executive · Owners only</span>
+      <h1>Rico · Notes</h1>
+      <div class="status"><span class="sdot" id="dot"></span><span id="statusText">Loading…</span></div>
+    </div>
+    <div><button class="btn" id="btnRefresh" type="button">Refresh</button></div>
+  </header>
+
+  <div id="msg" hidden></div>
+  <div class="loading" id="loading">Loading…</div>
+
+  <div id="app" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="kpis" id="kpis"></div>
+
+    <section class="panel">
+      <div class="add">
+        <input id="qTitle" maxlength="300" placeholder="Add a to-do and press Enter" aria-label="New to-do">
+        <select id="qPri" aria-label="Priority"><option value="2">Normal</option><option value="1">High</option><option value="3">Low</option></select>
+        <input id="qDue" type="date" aria-label="Due date">
+        <input id="qSect" list="sectList" maxlength="40" placeholder="Area (optional)" aria-label="Area" style="width:150px">
+        <button class="btn primary" id="qAdd" type="button">Add</button>
+      </div>
+      <datalist id="sectList"></datalist>
+    </section>
+
+    <section class="panel">
+      <div class="ph">
+        <h2>To do</h2><span class="sub" id="openSub"></span><span class="grow"></span>
+        <span class="seg" id="segView"><button data-v="when" type="button">By date</button><button data-v="area" type="button">By area</button></span>
+      </div>
+      <div id="openList"></div>
+    </section>
+
+    <section class="panel">
+      <div class="ph"><h2>Done</h2><span class="sub">last 14 days</span><span class="grow"></span><button class="btn sm" id="btnDoneAll" type="button" hidden></button></div>
+      <div id="doneList"></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form id="fm" method="dialog">
+    <h2 id="dlgTitle">Edit to-do</h2>
+    <div class="fld"><label for="fTitle">To-do</label><input id="fTitle" required maxlength="300"></div>
+    <div class="row3">
+      <div class="fld"><label for="fPri">Priority</label><select id="fPri"><option value="1">High</option><option value="2">Normal</option><option value="3">Low</option></select></div>
+      <div class="fld"><label for="fDue">Due</label><input id="fDue" type="date"></div>
+      <div class="fld"><label for="fSect">Area</label><input id="fSect" list="sectList" maxlength="40"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="fPin"> Pin to the top</label>
+    <div class="fld"><label for="fDetails">Notes</label><textarea id="fDetails" placeholder="Details, who to call, links, anything worth keeping"></textarea></div>
+    <div class="err" id="fErr" role="alert"></div>
+    <div class="dlgfoot">
+      <button class="btn danger" type="button" id="fDelete">Delete</button>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="fCancel">Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+  const LIST = "Rico";
+  const $ = id => document.getElementById(id);
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const todayS = () => ymd(new Date());
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const short = s => parse(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const PRI = { 1: "High", 2: "Normal", 3: "Low" };
+
+  let sb = null;
+  try { sb = window.parent && window.parent !== window && window.parent.RELIANT && window.parent.RELIANT.sb; } catch {}
+  if (!sb && window.supabase && window.RELIANT_CONFIG) sb = window.supabase.createClient(window.RELIANT_CONFIG.supabaseUrl, window.RELIANT_CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+
+  const D = { me: null, rows: [] };
+  const st = { view: ls.get("notes.view") || "when", doneAll: false, editing: null };
+
+  function setStatus(kind, t) { $("dot").className = "sdot " + kind; $("statusText").textContent = t; }
+  function showMsg(text, bad) { const m = $("msg"); m.hidden = !text; m.className = "msg" + (bad ? " bad" : ""); m.textContent = text || ""; }
+  async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+
+  async function load(quiet) {
+    if (!sb) { $("loading").hidden = true; showMsg("The App couldn't load. Check the internet connection and reload.", true); return; }
+    $("btnRefresh").disabled = true; if (!quiet) setStatus("busy", "Loading…");
+    try {
+      if (!D.me) {
+        const { data: s } = await sb.auth.getSession();
+        if (!s.session) { $("loading").hidden = true; setStatus("err", "Not signed in"); showMsg("Sign in on the App home screen first.", true); return; }
+        D.me = await q(sb.rpc("my_staff"));
+        if (!D.me || D.me.role !== "owner") { $("loading").hidden = true; setStatus("err", "Owners only"); showMsg("Notes are for owner accounts only.", true); return; }
+        listen();
+      }
+      const since = new Date(Date.now() - 14 * 864e5).toISOString();
+      D.rows = await q(sb.from("exec_todos").select("*").eq("list_owner", LIST).or(`done_at.is.null,done_at.gte.${since}`).order("created_at"));
+      showMsg("");
+      setStatus("live", `Signed in as ${D.me.name} · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
+      $("loading").hidden = true; $("app").hidden = false;
+      render();
+    } catch (err) {
+      $("loading").hidden = true; setStatus("err", "Couldn’t load");
+      showMsg("Couldn't load: " + (err && err.message || err), true);
+    } finally { $("btnRefresh").disabled = false; }
+  }
+
+  // changes made anywhere else (the other owner, or Claude) show up here on their own
+  let reloadT = null;
+  function listen() {
+    try {
+      sb.channel("exec_todos_" + Math.random().toString(36).slice(2))
+        .on("postgres_changes", { event: "*", schema: "public", table: "exec_todos" }, () => { clearTimeout(reloadT); reloadT = setTimeout(() => load(true), 400); })
+        .subscribe();
+    } catch {}
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) load(true); });
+  }
+
+  // ---------- render ----------
+  function sortKey(r) { return [r.pinned ? 0 : 1, r.due_date || "9999-99-99", r.priority, r.sort, r.created_at]; }
+  function cmp(a, b) { const x = sortKey(a), y = sortKey(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; }
+
+  function itemHtml(r) {
+    const t = todayS(), meta = [];
+    if (r.pinned) meta.push(`<span>📌 Pinned</span>`);
+    if (r.due_date) {
+      const cls = r.done_at ? "" : r.due_date < t ? "late" : r.due_date === t ? "today" : "";
+      const lab = r.due_date === t ? "Due today" : r.due_date === addDays(t, 1) ? "Due tomorrow" : (r.due_date < t && !r.done_at ? "Overdue · " : "Due ") + short(r.due_date);
+      meta.push(`<span class="${cls}">${esc(lab)}</span>`);
+    }
+    if (r.priority !== 2) meta.push(`<span class="pill">${PRI[r.priority]}</span>`);
+    if (r.section) meta.push(`<span class="pill">${esc(r.section)}</span>`);
+    if (r.added_by === "Claude") meta.push(`<span class="ai">added by Claude</span>`);
+    if (r.done_at) meta.push(`<span>Done ${esc(new Date(r.done_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }))}${r.done_by ? " · " + esc(r.done_by) : ""}</span>`);
+    return `<div class="item p${r.priority}${r.done_at ? " done" : ""}" data-id="${r.id}">
+      <input type="checkbox" class="ck" ${r.done_at ? "checked" : ""} aria-label="Done: ${esc(r.title)}">
+      <div><div class="t">${esc(r.title)}</div>${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}${r.details ? `<div class="body">${esc(r.details)}</div>` : ""}</div>
+      <div class="acts"><button type="button" data-a="edit" aria-label="Edit">Edit</button></div></div>`;
+  }
+  const listHtml = rows => rows.length ? `<div class="list">${rows.map(itemHtml).join("")}</div>` : "";
+
+  function render() {
+    const t = todayS(), wk = addDays(t, 7);
+    const open = D.rows.filter(r => !r.done_at).sort(cmp);
+    const done = D.rows.filter(r => r.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at));
+    const late = open.filter(r => r.due_date && r.due_date < t).length;
+    const dueToday = open.filter(r => r.due_date === t).length;
+    const doneToday = done.filter(r => ymd(new Date(r.done_at)) === t).length;
+    $("kpis").innerHTML = [
+      ["Open", open.length, ""], ["Overdue", late, late ? "bad" : ""], ["Due today", dueToday, dueToday ? "warn" : ""], ["Done today", doneToday, ""]
+    ].map(([l, v, c]) => `<div class="kpi ${c}"><div class="lbl">${l}</div><div class="v">${v}</div></div>`).join("");
+    $("openSub").textContent = open.length ? `${open.length} open` : "";
+
+    document.querySelectorAll("#segView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === st.view)));
+    let groups;
+    if (st.view === "area") {
+      const by = {};
+      open.forEach(r => { const k = r.section || "General"; (by[k] = by[k] || []).push(r); });
+      groups = Object.keys(by).sort((a, b) => a === "General" ? 1 : b === "General" ? -1 : a.localeCompare(b)).map(k => [k, by[k]]);
+    } else {
+      groups = [
+        ["Pinned", open.filter(r => r.pinned)],
+        ["Overdue", open.filter(r => !r.pinned && r.due_date && r.due_date < t)],
+        ["Today", open.filter(r => !r.pinned && r.due_date === t)],
+        ["This week", open.filter(r => !r.pinned && r.due_date > t && r.due_date <= wk)],
+        ["High priority, no date", open.filter(r => !r.pinned && !r.due_date && r.priority === 1)],
+        ["Anytime", open.filter(r => !r.pinned && !r.due_date && r.priority !== 1)],
+        ["Later", open.filter(r => !r.pinned && r.due_date > wk)]
+      ];
+    }
+    groups = groups.filter(g => g[1].length);
+    $("openList").innerHTML = groups.length ? groups.map(([n, rows]) => `<div class="grp"><span class="lbl">${esc(n)} · ${rows.length}</span>${listHtml(rows)}</div>`).join("")
+      : `<div class="none">Nothing open. Add a to-do above.</div>`;
+
+    const shown = st.doneAll ? done : done.slice(0, 8);
+    $("doneList").innerHTML = shown.length ? listHtml(shown) : `<div class="none">Nothing finished in the last 14 days.</div>`;
+    const b = $("btnDoneAll"); b.hidden = done.length <= 8; b.textContent = st.doneAll ? "Show fewer" : `Show all ${done.length}`;
+
+    $("sectList").innerHTML = [...new Set(D.rows.map(r => r.section).filter(Boolean))].sort().map(s => `<option value="${esc(s)}">`).join("");
+  }
+
+  // ---------- actions ----------
+  async function addQuick() {
+    const title = $("qTitle").value.trim(); if (!title) { $("qTitle").focus(); return; }
+    $("qAdd").disabled = true;
+    try {
+      const row = await q(sb.from("exec_todos").insert({ list_owner: LIST, title, priority: +$("qPri").value, due_date: $("qDue").value || null, section: $("qSect").value.trim() || null, added_by: D.me.name }).select().single());
+      D.rows.push(row); $("qTitle").value = ""; $("qDue").value = ""; $("qPri").value = "2"; render(); $("qTitle").focus();
+    } catch (err) { showMsg("Couldn't add: " + (err.message || err), true); }
+    finally { $("qAdd").disabled = false; }
+  }
+  async function toggle(id, on) {
+    const r = D.rows.find(x => x.id === id); if (!r) return;
+    const patch = on ? { done_at: new Date().toISOString(), done_by: D.me.name } : { done_at: null, done_by: null };
+    Object.assign(r, patch); render();
+    try { Object.assign(r, await q(sb.from("exec_todos").update(patch).eq("id", id).select().single())); render(); }
+    catch (err) { showMsg("Couldn't save: " + (err.message || err), true); load(true); }
+  }
+  function openEdit(id) {
+    const r = D.rows.find(x => x.id === id); if (!r) return; st.editing = r;
+    $("fTitle").value = r.title; $("fPri").value = String(r.priority); $("fDue").value = r.due_date || "";
+    $("fSect").value = r.section || ""; $("fPin").checked = !!r.pinned; $("fDetails").value = r.details || ""; $("fErr").textContent = "";
+    $("dlg").showModal(); $("fTitle").focus();
+  }
+  $("fm").addEventListener("submit", async e => {
+    e.preventDefault(); const r = st.editing; if (!r) return;
+    const patch = { title: $("fTitle").value.trim(), priority: +$("fPri").value, due_date: $("fDue").value || null, section: $("fSect").value.trim() || null, pinned: $("fPin").checked, details: $("fDetails").value.trim() || null };
+    if (!patch.title) { $("fErr").textContent = "The to-do needs a title."; return; }
+    try { Object.assign(r, await q(sb.from("exec_todos").update(patch).eq("id", r.id).select().single())); $("dlg").close(); render(); }
+    catch (err) { $("fErr").textContent = "Couldn't save: " + (err.message || err); }
+  });
+  $("fDelete").addEventListener("click", async () => {
+    const r = st.editing; if (!r || !confirm(`Delete "${r.title}"? This can't be undone.`)) return;
+    try { await q(sb.from("exec_todos").delete().eq("id", r.id)); D.rows = D.rows.filter(x => x.id !== r.id); $("dlg").close(); render(); }
+    catch (err) { $("fErr").textContent = "Couldn't delete: " + (err.message || err); }
+  });
+  $("fCancel").addEventListener("click", () => $("dlg").close());
+
+  $("qAdd").addEventListener("click", addQuick);
+  $("qTitle").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addQuick(); } });
+  $("btnRefresh").addEventListener("click", () => load());
+  $("btnDoneAll").addEventListener("click", () => { st.doneAll = !st.doneAll; render(); });
+  $("segView").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st.view = b.dataset.v; ls.set("notes.view", st.view); render(); });
+  document.addEventListener("change", e => { if (e.target.classList.contains("ck")) toggle(+e.target.closest(".item").dataset.id, e.target.checked); });
+  document.addEventListener("click", e => { const b = e.target.closest('[data-a="edit"]'); if (b) openEdit(+b.closest(".item").dataset.id); });
+
+  load();
+})();
+</script>
+</body>
+</html>
