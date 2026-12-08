@@ -141,7 +141,43 @@
       return y;   // what's left above them ends here
     }
 
-    if (ticket) {
+    if (look.layout === "grid") {
+      // grid (Dec 2026 sketch), no lines, just spacing:
+      //   | buyer # |  username (across)    |
+      //   |         |  date      | [slot 1] |
+      //   |  price  |  time      | [slot 2] |
+      // The two slots on the right are kept empty for a logo or QR code later. A cancelled chit says CANCELLED there.
+      const lw = cw * .32, mw = cw * .40, g2 = gap * 1.5;
+      const mx = cx + lw + g2, rx = cx + lw + mw + g2;
+      const rowU = ch * .36, rowD = (ch - rowU) / 2;
+      const num = number.replace(/^#/, "");
+      const nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? .58 : 1) - gap, cap("number")) : null;
+      const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? .30 : .5), cap("price")) : null;
+      if (nt) ops.push(c => drawLine(c, nt, cx, cy));
+      if (pt) ops.push(c => drawLine(c, pt, cx, cy + ch - pt.h));
+      const uw = cx + cw - mx;
+      const ut = user ? fitWrapped(M, user, txt, wt("user"), uw, rowU - gap * .5, uLines, cap("user")) : null;
+      if (ut) ops.push(c => drawWrapped(c, ut, mx, cy + Math.max(0, (rowU - ut.h) / 2)));
+      // date and time each get their own row ("12/7/26, 9:52 PM" splits at the comma; time-only or date-only formats use one row)
+      const raw = on("date") ? String(d.date || "") : "";
+      let dPart = "", tPart = "";
+      if (raw.includes(", ")) { const i = raw.indexOf(", "); dPart = raw.slice(0, i); tPart = raw.slice(i + 2); }
+      else if (/\d:\d/.test(raw)) tPart = raw; else dPart = raw;
+      const cellW = mw - g2, cellH = rowD - gap * .5;
+      const dCap = cap("date") || 0;
+      // date and time share one size so they line up
+      const both = [dPart, tPart].filter(Boolean).map(s => fitLine(M, s, txt, wt("date"), cellW * .8, cellH * .5, dCap));
+      const px = both.length ? Math.min(...both.map(t => t.px)) : 0;
+      const at = s => s ? (() => { const r = M(s, txt, wt("date"), px); return { text: s, px, w: r.w, asc: r.asc, desc: r.desc, h: r.asc + r.desc, font: txt, weight: wt("date") }; })() : null;
+      const dtt = at(dPart), tmt = at(tPart);
+      const y1 = cy + rowU, y2 = y1 + rowD;
+      if (dtt) ops.push(c => drawLine(c, dtt, mx, y1 + (rowD - dtt.h) / 2));
+      if (tmt) ops.push(c => drawLine(c, tmt, mx, y2 + (rowD - tmt.h) / 2));
+      if (d.cancelled) {
+        const xt = fitLine(M, "CANCELLED", txt, 800, cx + cw - rx, rowD * .6, 0);
+        if (xt) ops.push(c => drawLine(c, xt, rx, y1 + (rowD - xt.h) / 2));
+      }
+    } else if (ticket) {
       // left: buyer # on top, price at the bottom · right: username on top, title and date at the bottom
       const lw = cw * .46;
       const nt = number ? fitLine(M, number, numFont, wt("number"), lw, ch * (price ? .64 : 1) - IN(.05), cap("number")) : null;

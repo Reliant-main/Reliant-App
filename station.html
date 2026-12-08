@@ -360,7 +360,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
           <div class="cr"><label for="lyRot">Turn the chit</label><select id="lyRot"><option value="none">Don't turn</option><option value="cw">Turn right (clockwise)</option><option value="ccw">Turn left (counter-clockwise)</option></select></div>
         </fieldset>
         <fieldset><legend>Look · every computer</legend>
-          <div class="cr"><label for="lyLayout">Layout</label><select id="lyLayout"><option value="side">Buyer # on the left</option><option value="stacked">Buyer # and price on top</option><option value="ticket">Buyer # and price on the left, details on the right</option></select></div>
+          <div class="cr"><label for="lyLayout">Layout</label><select id="lyLayout"><option value="grid">Grid: buyer # and price left, name, date and time right</option><option value="side">Buyer # on the left</option><option value="stacked">Buyer # and price on top</option><option value="ticket">Buyer # and price on the left, details on the right</option></select></div>
           <div class="cr"><label for="lyNumFont">Buyer # font</label><select id="lyNumFont"></select></div>
           <div class="cr"><label for="lyTextFont">Text font</label><select id="lyTextFont"></select></div>
           <div class="cr"><label class="chk"><input type="checkbox" id="lyFit"> Fill the label (sizes picked for each chit)</label></div>
@@ -655,7 +655,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   const queue = []; let printing = false; const queued = new Set();
   // Chit layout: saved in the database (app_settings "chit_layout") so every station prints the same way.
   const CHIT_DEFAULT = {
-    width: 2, height: 1, margin: 0.06, layout: "side", numFont: "Arial Black", textFont: "Arial", fit: true,
+    width: 2, height: 1, margin: 0.06, layout: "grid", numFont: "Arial Black", textFont: "Arial", fit: true,
     number: { show: true, size: 36, bold: true },
     user: { show: true, size: 9, bold: true, lines: 2 },
     price: { show: true, size: 13, bold: true },

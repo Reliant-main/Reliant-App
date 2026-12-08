@@ -55,7 +55,7 @@ async function helperStatus(force) {
 
 // the saved chit layout (the same one the Ticket System prints with), with this computer's label size
 const CHIT_DEFAULT = {
-  width: 2, height: 1, margin: 0.06, layout: "side", numFont: "Arial Black", textFont: "Arial", fit: true,
+  width: 2, height: 1, margin: 0.06, layout: "grid", numFont: "Arial Black", textFont: "Arial", fit: true,
   number: { show: true, size: 36, bold: true }, user: { show: true, size: 9, bold: true, lines: 2 },
   price: { show: true, size: 13, bold: true }, title: { show: true, size: 7, bold: false, lines: 1 },
   date: { show: true, size: 6.5, bold: false, format: "datetime" }, border: false,
