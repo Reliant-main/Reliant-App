@@ -153,7 +153,7 @@
       //   | buyer # |  username (across)    |
       //   |         |  date      | [slot 1] |
       //   |  price  |  time      | [slot 2] |
-      // The two slots on the right are kept empty for a logo or QR code later. A cancelled chit says CANCELLED there.
+      // Right side: the top slot says CANCELLED on a cancelled chit; the bottom slot holds the logo (an "R" for now). Room for a QR code later.
       // look.grid tunes the proportions (fractions of the label); anything missing uses the default
       const G = look.grid || {}, gv = (k, dflt, lo, hi) => Math.min(hi, Math.max(lo, +G[k] || dflt));
       const lw = cw * gv("left", .32, .15, .6), mw = cw * gv("mid", .40, .15, .7), g2 = gap * 1.5;
@@ -197,6 +197,11 @@
       const y1 = cy + rowU, y2 = y1 + rowD;
       if (dtt) ops.push(c => drawLine(c, dtt, cX(dtt, mx, cellW), y1 + (rowD - dtt.h) / 2));
       if (tmt) ops.push(c => drawLine(c, tmt, cX(tmt, mx, cellW), y2 + (rowD - tmt.h) / 2));
+      // logo in the bottom-right corner: a plain "R" for now (look.grid.logo: false hides it; an uploaded image can replace it later)
+      if (G.logo !== false) {
+        const lt = fitLine(M, typeof G.logo === "string" && G.logo ? G.logo : "R", G.logoFont || "Georgia", 800, cx + cw - rx, rowD * .85, 0);
+        if (lt) ops.push(c => drawLine(c, lt, rx + Math.max(0, (cx + cw - rx - lt.w) / 2), y2 + Math.max(0, (rowD - lt.h) / 2)));
+      }
       if (d.cancelled) {
         const xt = fitLine(M, "CANCELLED", txt, 800, cx + cw - rx, rowD * .6, 0);
         if (xt) ops.push(c => drawLine(c, xt, cX(xt, rx, cx + cw - rx), y1 + (rowD - xt.h) / 2));
