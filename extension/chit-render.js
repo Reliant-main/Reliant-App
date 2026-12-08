@@ -49,9 +49,14 @@
     const push = word => {
       if (M(word, font, weight, px).w <= w) return word;
       if (wholeWords) { lines.push(word); lines.bad = true; return ""; }
+      // break after . _ - where possible (pages.and_peonies → "pages.and_" / "peonies"), mid-word only if a piece is still too long
       let part = "";
-      for (const ch of Array.from(word)) {
-        if (part && M(part + ch, font, weight, px).w > w) { lines.push(part); part = ch; } else part += ch;
+      for (const piece of word.match(/[^._\-]+[._\-]*|[._\-]+/g) || [word]) {
+        if (M(part + piece, font, weight, px).w <= w) { part += piece; continue; }
+        if (part) { lines.push(part); part = ""; }
+        for (const ch of Array.from(piece)) {
+          if (part && M(part + ch, font, weight, px).w > w) { lines.push(part); part = ch; } else part += ch;
+        }
       }
       return part;
     };
@@ -105,12 +110,14 @@
       g.fillRect(x, y, t.w, th);
     }
   }
-  function drawWrapped(g, t, x, top) {
+  // boxW: center each line across a box that wide (0 = left-aligned)
+  function drawWrapped(g, t, x, top, boxW) {
     if (!t) return;
     g.font = `${t.weight} ${t.px}px ${fam(t.font)}`;
     g.textBaseline = "alphabetic";
-    if (t.lines.length === 1) { g.fillText(t.lines[0], x, top + t.asc); return; }
-    t.lines.forEach((l, i) => g.fillText(l, x, top + t.px * (.88 + i * t.LH)));
+    const lx = l => boxW ? x + Math.max(0, (boxW - g.measureText(l).width) / 2) : x;
+    if (t.lines.length === 1) { g.fillText(t.lines[0], lx(t.lines[0]), top + t.asc); return; }
+    t.lines.forEach((l, i) => g.fillText(l, lx(l), top + t.px * (.88 + i * t.LH)));
   }
 
   function layOut(g, look, d) {
@@ -156,11 +163,15 @@
       const num = number.replace(/^#/, "");
       const nt = num ? fitLine(M, num, numFont, wt("number"), lw, ch * (price ? split : 1) - gap, cap("number")) : null;
       const pt = price ? fitLine(M, price, txt, wt("price"), lw, ch * (num ? Math.min(.5, 1 - split - .08) : .5), cap("price")) : null;
-      if (nt) ops.push(c => drawLine(c, nt, cx, cy));
-      if (pt) ops.push(c => drawLine(c, pt, cx, cy + ch - pt.h));
+      // "center" (on by default): each piece sits in the middle of its own block, across and up-down
+      const mid = G.center !== false;
+      const cX = (t, x, w) => mid ? x + Math.max(0, (w - t.w) / 2) : x;
+      const nH = ch * (price ? split : 1), pH = ch - nH;
+      if (nt) ops.push(c => drawLine(c, nt, cX(nt, cx, lw), mid ? cy + Math.max(0, (nH - nt.h) / 2) : cy));
+      if (pt) ops.push(c => drawLine(c, pt, cX(pt, cx, lw), mid ? cy + nH + Math.max(0, (pH - pt.h) / 2) : cy + ch - pt.h));
       const uw = cx + cw - mx;
       const ut = user ? fitWrapped(M, user, txt, wt("user"), uw, rowU - gap * .5, uLines, cap("user")) : null;
-      if (ut) ops.push(c => drawWrapped(c, ut, mx, cy + Math.max(0, (rowU - ut.h) / 2)));
+      if (ut) ops.push(c => drawWrapped(c, ut, mx, cy + Math.max(0, (rowU - ut.h) / 2), mid ? uw : 0));
       // date and time each get their own row ("12/7/26, 9:52 PM" splits at the comma; time-only or date-only formats use one row)
       const raw = on("date") ? String(d.date || "") : "";
       let dPart = "", tPart = "";
@@ -174,11 +185,11 @@
       const at = s => s ? (() => { const r = M(s, txt, wt("date"), px); return { text: s, px, w: r.w, asc: r.asc, desc: r.desc, h: r.asc + r.desc, font: txt, weight: wt("date") }; })() : null;
       const dtt = at(dPart), tmt = at(tPart);
       const y1 = cy + rowU, y2 = y1 + rowD;
-      if (dtt) ops.push(c => drawLine(c, dtt, mx, y1 + (rowD - dtt.h) / 2));
-      if (tmt) ops.push(c => drawLine(c, tmt, mx, y2 + (rowD - tmt.h) / 2));
+      if (dtt) ops.push(c => drawLine(c, dtt, cX(dtt, mx, cellW), y1 + (rowD - dtt.h) / 2));
+      if (tmt) ops.push(c => drawLine(c, tmt, cX(tmt, mx, cellW), y2 + (rowD - tmt.h) / 2));
       if (d.cancelled) {
         const xt = fitLine(M, "CANCELLED", txt, 800, cx + cw - rx, rowD * .6, 0);
-        if (xt) ops.push(c => drawLine(c, xt, rx, y1 + (rowD - xt.h) / 2));
+        if (xt) ops.push(c => drawLine(c, xt, cX(xt, rx, cx + cw - rx), y1 + (rowD - xt.h) / 2));
       }
     } else if (ticket) {
       // left: buyer # on top, price at the bottom · right: username on top, title and date at the bottom
