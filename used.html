@@ -132,6 +132,13 @@ tr:last-child td { border-bottom: 0; }
     <div id="loads" class="grid2"></div>
   </section>
 
+  <section class="panel ful" id="srcPanel" hidden>
+    <div class="ph"><div><h2>Sources</h2><span class="sub">Where used and vintage books come from, and what each book costs</span></div><button class="btn" id="srcAdd" type="button" hidden>+ Add source</button></div>
+    <div id="srcForm" hidden></div>
+    <div class="tbl" id="srcTbl"></div>
+    <p class="how" id="srcHow"></p>
+  </section>
+
   <section class="panel" id="duePanel">
     <div class="ph"><div><h2>Check-ins coming due</h2><span class="sub">About 14, 30, 60 and 90 days after a load arrives, record how the back end is doing</span></div></div>
     <div class="tbl" id="dueTbl"></div>
@@ -173,8 +180,77 @@ tr:last-child td { border-bottom: 0; }
     $("err").hidden = true; D = data;
     const at = D.synced_at ? new Date(D.synced_at) : null;
     setStatus("live", `${int(D.loads.length)} load${D.loads.length === 1 ? "" : "s"} · ${int(D.shows.length)} shows · loaded ${new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`);
-    render(); consRefresh();
+    render(); consRefresh(); srcRefresh();
   }
+
+  // ---------- sources: owners and managers add and edit where books come from ----------
+  let SRC = null, srcEdit = null;   // srcEdit: null (closed), {} (new), or the source being edited
+  async function srcRefresh() {
+    const c = sb(); if (!c) return;
+    const { data, error } = await c.rpc("sources_admin");
+    if (error) { $("srcPanel").hidden = true; return; }
+    SRC = data; drawSrc();
+  }
+  const pct = v => Math.round((+v || 0) * 1000) / 10 + "%";
+  function drawSrc() {
+    $("srcPanel").hidden = false;
+    const M = !!SRC.manager, L = SRC.sources || [];
+    $("srcAdd").hidden = !M || srcEdit !== null;
+    $("srcTbl").innerHTML = L.length ? `<table><thead><tr><th class="plain">Source</th><th class="plain">Code</th><th class="plain">Type</th><th class="plain num">Cost per book</th><th class="plain num hide-sm">Sold so far</th><th class="plain"></th></tr></thead><tbody>${
+      L.map(x => `<tr${x.active ? "" : ' style="opacity:.55"'}><td><div class="t">${esc(x.name)}${x.active ? "" : ' <span class="pill bad">Turned off</span>'}</div>${x.notes ? `<div class="a">${esc(x.notes)}</div>` : ""}</td>
+        <td><span class="a">${esc(x.code)}</span></td>
+        <td>${x.share != null ? `Consignment · ${pct(x.share)}` : "Bought"}</td>
+        <td class="num">${x.share != null ? `<span class="a">${pct(x.share)} of after fees</span>` : money(x.cost)}</td>
+        <td class="num hide-sm">${int(x.sold)}</td>
+        <td class="num">${M ? `<button class="btn sm" type="button" data-sedit="${esc(x.code)}">Edit</button>` : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">No sources yet.</p>`;
+    $("srcHow").textContent = M
+      ? "A new source shows up on the scanning stations, in Book Spotlight and in giveaways. Turning one off hides it from those lists but keeps its past sales. A cost change counts for sales from now on; sales already recorded keep their cost."
+      : "Only an owner or manager can add or change sources.";
+    drawSrcForm();
+  }
+  function drawSrcForm() {
+    const f = $("srcForm");
+    if (srcEdit === null) { f.hidden = true; f.innerHTML = ""; return; }
+    const isNew = !srcEdit.code, cons = srcEdit.share != null;
+    f.hidden = false;
+    f.innerHTML = `<div class="box">
+      <h3>${isNew ? "Add a source" : "Edit " + esc(srcEdit.name)}</h3>
+      <div class="fg">
+        <label>Name<input id="sName" maxlength="60" value="${esc(srcEdit.name || "")}" placeholder="e.g. Basement 2"></label>
+        <label>Short code${isNew ? "" : " (can’t change)"}<input id="sCode" maxlength="16" value="${esc(srcEdit.code || "")}" ${isNew ? 'placeholder="Made from the name if blank"' : "disabled"}></label>
+        <label>Type<select id="sType"><option value="bought"${cons ? "" : " selected"}>Bought</option><option value="cons"${cons ? " selected" : ""}>Consignment</option></select></label>
+        <label id="sCostL"${cons ? " hidden" : ""}>Cost per book ($)<input id="sCost" type="number" step="0.01" min="0" value="${cons || srcEdit.cost == null ? "" : (+srcEdit.cost).toFixed(2)}" placeholder="0.65"></label>
+        <label id="sShareL"${cons ? "" : " hidden"}>Their share %<input id="sShare" type="number" step="1" min="1" max="99" value="${cons ? Math.round(srcEdit.share * 1000) / 10 : ""}" placeholder="50"></label>
+        <label>Notes<input id="sNotes" maxlength="200" value="${esc(srcEdit.notes || "")}" placeholder="Optional"></label>
+      </div>
+      ${isNew ? "" : `<div class="row"><label style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font:14px var(--f-ui);color:var(--ink)"><input type="checkbox" id="sActive"${srcEdit.active ? " checked" : ""}> In use (shows on the scanners, Book Spotlight and giveaways)</label></div>`}
+      <div class="row"><button class="btn pri" type="button" id="sSave">${isNew ? "Add source" : "Save changes"}</button><button class="btn" type="button" id="sCancel">Cancel</button><span class="sub" id="sMsg"></span></div>
+    </div>`;
+    $("sType").onchange = () => { const c = $("sType").value === "cons"; $("sCostL").hidden = c; $("sShareL").hidden = !c; };
+    $("sCancel").onclick = () => { srcEdit = null; drawSrc(); };
+    $("sSave").onclick = srcSave;
+    $("sName").focus();
+  }
+  async function srcSave() {
+    const isNew = !srcEdit.code, cons = $("sType").value === "cons", msg = t => { $("sMsg").textContent = t; };
+    const name = $("sName").value.trim();
+    if (!name) return msg("Type the source’s name.");
+    const cost = $("sCost").value.trim(), share = $("sShare").value.trim();
+    if (cons && !(+share >= 1 && +share <= 99)) return msg("Type their share, 1 to 99.");
+    if (!cons && (cost === "" || !(+cost >= 0))) return msg("Type the cost per book ($0 or more).");
+    const p = { new: isNew, name, code: isNew ? $("sCode").value.trim() : srcEdit.code, notes: $("sNotes").value.trim(),
+                active: isNew ? true : $("sActive").checked, cost: cons ? "" : cost, share: cons ? share : "" };
+    $("sSave").disabled = true; msg("Saving…");
+    const { error } = await sb().rpc("source_save", { p });
+    if (error) { $("sSave").disabled = false; return msg("Couldn’t save: " + error.message); }
+    srcEdit = null; load();
+  }
+  $("srcAdd").addEventListener("click", () => { srcEdit = {}; drawSrc(); });
+  $("srcTbl").addEventListener("click", e => {
+    const b = e.target.closest("[data-sedit]"); if (!b) return;
+    srcEdit = { ...(SRC.sources || []).find(x => x.code === b.dataset.sedit) }; drawSrc();
+    $("srcPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   // ---------- consignors (moved here from the old Payouts section) ----------
   let cons = null, consOpen = "";
