@@ -160,7 +160,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
   <div class="loading" id="loading">Loading…</div>
 
   <div id="app" hidden style="display:flex;flex-direction:column;gap:16px">
-    <div><span class="views" id="views" role="group" aria-label="What to show"><button type="button" data-v="todo">To-do <span class="n" id="nTodo"></span></button><button type="button" data-v="lists">Checklists <span class="n" id="nLists"></span></button></span></div>
+    <div><span class="views" id="views" role="group" aria-label="What to show"><button type="button" data-v="todo">To-do <span class="n" id="nTodo"></span></button><button type="button" data-v="lists">Projects <span class="n" id="nLists"></span></button></span></div>
 
     <div class="view" id="vTodo">
     <div class="kpis" id="kpis"></div>
@@ -192,9 +192,9 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
 
     <div class="view" id="vLists" hidden>
       <section class="panel" id="listIndex">
-        <div class="ph"><h2>Checklists</h2><span class="sub" id="listsSub"></span><span class="grow"></span>
+        <div class="ph"><h2>Projects</h2><span class="sub" id="listsSub"></span><span class="grow"></span>
           <label class="switch"><input type="checkbox" id="showArch"> Show archived</label>
-          <button class="btn primary" id="btnNewList" type="button">+ New checklist</button></div>
+          <button class="btn primary" id="btnNewList" type="button">+ New project</button></div>
         <div class="cards" id="cards"></div>
       </section>
       <section class="panel" id="listOpen" hidden></section>
@@ -205,11 +205,11 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
 
 <dialog id="dlgList">
   <form id="fmList" method="dialog">
-    <h2 id="dlTitle">New checklist</h2>
-    <div class="fld"><label for="lTitle">Title</label><input id="lTitle" required maxlength="200" placeholder="e.g. Year-end count plan"></div>
+    <h2 id="dlTitle">New project</h2>
+    <div class="fld"><label for="lTitle">Title</label><input id="lTitle" required maxlength="200" placeholder="e.g. Year-end count, Studio 2 launch"></div>
     <div class="fld"><label for="lSummary">Summary (optional)</label><input id="lSummary" maxlength="500" placeholder="One line on what this is for"></div>
     <div class="fld" id="lPasteWrap"><label for="lPaste">Paste the document</label><textarea id="lPaste" style="min-height:200px" placeholder="## Section heading&#10;A line of explanation&#10;- [ ] Something to do&#10;- [ ] Another thing to do"></textarea>
-      <div class="hint">Headings (<code>#</code>, <code>##</code>) start sections, <code>###</code> or <b>bold</b> lines become sub-headings, lines starting with <code>-</code>, <code>*</code>, <code>1.</code> or <code>[ ]</code> become tickable items (<code>[x]</code> comes in already done), anything else is kept as a note. Or skip this and ask Claude to load a document for you.</div></div>
+      <div class="hint">Headings (<code>#</code>, <code>##</code>) start sections, <code>###</code> or <b>bold</b> lines become sub-headings, lines starting with <code>-</code>, <code>*</code>, <code>1.</code> or <code>[ ]</code> become tickable items (<code>[x]</code> comes in already done), anything else is kept as a note. Or skip this and ask Claude to load a document as a project for you.</div></div>
     <div class="err" id="lErr" role="alert"></div>
     <div class="dlgfoot"><span class="grow"></span><button class="btn" type="button" id="lCancel">Cancel</button><button class="btn primary" type="submit" id="lSave">Create</button></div>
   </form>
@@ -393,7 +393,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
       return `<button type="button" class="card${l.archived_at ? " arch" : ""}" data-open="${l.id}"><span class="t">${esc(l.title)}</span>
         <span class="sub">${t.done} of ${t.n} done${l.archived_at ? " · archived" : ""}${l.source ? " · " + esc(l.source) : ""}</span>
         <span class="bar"><i style="width:${pct(t)}%"></i></span></button>`; }).join("")
-      : `<div class="none">No checklists yet. Click “+ New checklist” to paste one in, or ask Claude to load a document.</div>`;
+      : `<div class="none">No projects yet. Click “+ New project” to paste a plan in, or ask Claude to load a document.</div>`;
   }
   // split a checklist into sections: [{head, rows}]
   function sectionsOf(rows) {
@@ -420,7 +420,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
       return `<div class="sec${shut ? " shut" : ""}"><button type="button" class="sech" data-shut="${key}" aria-expanded="${!shut}"><span class="chev">▾</span><h3>${esc(sec.head.text)}</h3><span class="c">${st2.done}/${st2.n}</span></button><div class="secbody">${body}</div></div>`;
     };
     $("listOpen").innerHTML = `<div class="clhead"><div class="grow">
-        <button class="btn sm" type="button" data-back>‹ All checklists</button>
+        <button class="btn sm" type="button" data-back>‹ All projects</button>
         <h2 style="margin-top:10px">${esc(l.title)}</h2>
         ${l.summary ? `<p class="sub" style="font-size:14px;margin:6px 0 0;color:var(--ink-2)">${esc(l.summary)}</p>` : ""}
         <div class="sub" style="margin-top:6px">${t.done} of ${t.n} done (${pct(t)}%)${l.source ? " · " + esc(l.source) : ""}${l.archived_at ? " · archived" : ""}</div>
@@ -430,7 +430,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
         <button class="btn sm" type="button" data-lt="clear" ${t.done ? "" : "disabled"}>Delete done items</button>
         <button class="btn sm" type="button" data-lt="rename">Rename</button>
         <button class="btn sm" type="button" data-lt="arch">${l.archived_at ? "Restore" : "Archive"}</button>
-        <button class="btn sm danger" type="button" data-lt="delete">Delete checklist</button></div></div>
+        <button class="btn sm danger" type="button" data-lt="delete">Delete project</button></div></div>
       <div style="margin-top:14px">${secs.map(secHtml).join("")}</div>`;
   }
 
@@ -447,9 +447,9 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
       try {
         if (a === "arch") Object.assign(l, await q(sb.from("exec_checklists").update({ archived_at: l.archived_at ? null : new Date().toISOString() }).eq("id", l.id).select().single()));
         if (a === "rename") { openListDlg(l); return; }
-        if (a === "clear") { const done = itemsOf(l.id).filter(r => r.kind === "item" && r.done_at); if (!confirm(`Delete the ${done.length} done item${done.length === 1 ? "" : "s"} from this checklist? This can't be undone.`)) return;
+        if (a === "clear") { const done = itemsOf(l.id).filter(r => r.kind === "item" && r.done_at); if (!confirm(`Delete the ${done.length} done item${done.length === 1 ? "" : "s"} from this project? This can't be undone.`)) return;
           await q(sb.from("exec_checklist_items").delete().in("id", done.map(r => r.id))); D.items = D.items.filter(r => !done.includes(r)); }
-        if (a === "delete") { if (!confirm(`Delete the whole checklist "${l.title}"? This can't be undone. (Archive hides it instead.)`)) return;
+        if (a === "delete") { if (!confirm(`Delete the whole project "${l.title}"? This can't be undone. (Archive hides it instead.)`)) return;
           await q(sb.from("exec_checklists").delete().eq("id", l.id)); D.lists = D.lists.filter(x => x !== l); D.items = D.items.filter(r => r.checklist_id !== l.id); st.open = null; ls.set("notes.open", ""); }
         render();
       } catch (err) { showMsg("Couldn't save: " + (err.message || err), true); }
@@ -459,7 +459,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
     const r = D.items.find(x => x.id === +ca.closest("[data-ci]").dataset.ci); if (!r) return;
     if (ca.dataset.ca === "del") deleteItem(r);
     if (ca.dataset.ca === "todo") {
-      try { const row = await q(sb.from("exec_todos").insert({ list_owner: LIST, title: r.text.slice(0, 300), details: `From the checklist "${l.title}"`, section: l.title.slice(0, 40), added_by: D.me.name }).select().single());
+      try { const row = await q(sb.from("exec_todos").insert({ list_owner: LIST, title: r.text.slice(0, 300), details: `From the project "${l.title}"`, section: l.title.slice(0, 40), added_by: D.me.name }).select().single());
         D.rows.push(row); render(); toast("Copied to your To-do list"); }
       catch (err) { showMsg("Couldn't copy: " + (err.message || err), true); }
     }
@@ -514,7 +514,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
   let listEditing = null;
   function openListDlg(l) {
     listEditing = l || null;
-    $("dlTitle").textContent = l ? "Rename checklist" : "New checklist"; $("lSave").textContent = l ? "Save" : "Create";
+    $("dlTitle").textContent = l ? "Rename project" : "New project"; $("lSave").textContent = l ? "Save" : "Create";
     $("lTitle").value = l ? l.title : ""; $("lSummary").value = l ? (l.summary || "") : ""; $("lPaste").value = "";
     $("lPasteWrap").hidden = !!l; $("lErr").textContent = ""; $("dlgList").showModal(); $("lTitle").focus();
   }
@@ -538,7 +538,7 @@ dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 12
   $("fmList").addEventListener("submit", async e => {
     e.preventDefault();
     const title = $("lTitle").value.trim(), summary = $("lSummary").value.trim() || null;
-    if (!title) { $("lErr").textContent = "Give the checklist a title."; return; }
+    if (!title) { $("lErr").textContent = "Give the project a title."; return; }
     $("lSave").disabled = true;
     try {
       if (listEditing) { Object.assign(listEditing, await q(sb.from("exec_checklists").update({ title, summary }).eq("id", listEditing.id).select().single())); }
