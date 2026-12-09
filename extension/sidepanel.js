@@ -89,30 +89,38 @@ function payChip(s, p) {
 function printBtn(s, big) {
   return `<button class="print" data-print="${s.id}" ${s.reprint ? "disabled" : ""} title="Print another chit for this sale">${s.reprint ? "Sent…" : "Print"}</button>`;
 }
-function saleRow(s) {
+// long usernames shrink to fit one line (down to 13px), then cut off with "…"
+function fitNames() {
+  document.querySelectorAll("#latest .u, ol.sales .u").forEach(el => {
+    el.style.fontSize = "";
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && px > 13) { px -= 1; el.style.fontSize = px + "px"; }
+  });
+}
+function saleRow(s, failedList) {
   const p = payState(s);
   const who = s.user ? esc(s.user) : `<span class="bad">Buyer not shown yet</span>`;
   const books = s.books ? esc(s.books) : `<span class="dim">no book scanned yet</span>`;
   return `<li class="${p.failed ? "cancel" : ""}" data-buyer="${s.buyer_id ?? ""}" title="Show this buyer's history">
-    ${printBtn(s)}
+    ${failedList ? `<button class="ack" data-ack="${s.id}" title="Seen it: take this off the list">Acknowledge</button>` : printBtn(s)}
     <span class="num ${s.num ? "" : "q"}">${s.num ? "#" + esc(s.num) : "?"}</span>
     <span class="u">${who}</span>
-    <span class="right"><span class="price">${money(s.price)}</span>${payChip(s, p)}</span>
+    <span class="right"><span class="price">${money(s.price)}</span>${failedList ? "" : payChip(s, p)}</span>
     <span class="meta"><span class="when">${timeOf(s.at)}</span>${s.order ? `<span class="ord">Order ${esc(s.order)}</span>` : ""}</span>
-    <span class="meta">${chitState(s)} · ${books}</span>
+    <span class="meta">${failedList ? books : chitState(s) + " · " + books}</span>
   </li>`;
 }
 function drawSales() {
   const all = (data && data.sales) || [];
-  const ok = all.filter(s => !payState(s).failed), failed = all.filter(s => payState(s).failed);
+  const ok = all.filter(s => !payState(s).failed), failed = all.filter(s => payState(s).failed && !dismissed[s.id]);
   const top = ok[0];
   $("latestBox").hidden = !top;
   if (top) {
     const p = payState(top);
     $("latest").innerHTML = `<div class="latest" data-buyer="${top.buyer_id ?? ""}" title="Show this buyer's history">
       ${printBtn(top, true)}
-      <span class="bn">${top.num ? "#" + esc(top.num) : "?"}</span>
       <span class="u">${top.user ? esc(top.user) : '<span class="bad">Buyer not shown yet</span>'}</span>
+      <span class="bn">${top.num ? "#" + esc(top.num) : "?"}</span>
       <span class="right"><span class="price">${money(top.price)}</span>${payChip(top, p)}</span>
       <span class="meta"><span class="when">${timeOf(top.at)}</span>${top.order ? `<span class="ord">Order ${esc(top.order)}</span>` : ""} · ${chitState(top)}</span>
       <span class="meta">${top.books ? esc(top.books) : '<span class="dim">no book scanned yet</span>'}</span>
@@ -121,10 +129,11 @@ function drawSales() {
   const rest = ok.slice(1, 1 + HISTORY);
   $("listLbl").hidden = !rest.length;
   $("listLbl").textContent = ok.length > 1 + HISTORY ? `Before that (last ${HISTORY} of ${ok.length - 1})` : "Before that";
-  $("sales").innerHTML = rest.map(saleRow).join("") || (top ? "" : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`);
+  $("sales").innerHTML = rest.map(s => saleRow(s)).join("") || (top ? "" : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`);
   $("failBox").hidden = !failed.length;
   $("failLbl").textContent = `Payments that didn't clear (${failed.length})`;
-  $("fails").innerHTML = failed.map(saleRow).join("");
+  $("fails").innerHTML = failed.map(s => saleRow(s, true)).join("");
+  fitNames();
 }
 
 function drawBuyer() {
@@ -208,6 +217,13 @@ async function openBuyer(id) {
 
 // ---- actions ----
 async function onListClick(e) {
+  const ak = e.target.closest("button[data-ack]");
+  if (ak) {
+    e.stopPropagation();
+    dismissed[ak.dataset.ack] = Date.now();
+    await chrome.storage.session.set({ dismissed }).catch(() => {});
+    drawSales(); return;
+  }
   const pb = e.target.closest("button[data-print]");
   if (pb) {
     e.stopPropagation();
