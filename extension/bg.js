@@ -117,6 +117,7 @@ async function doPrint(d, { claim = false, force = false } = {}) {
       number: d.num != null ? "#" + d.num : "?", user: d.user || "No buyer",
       price: d.giveaway ? "GIVEAWAY" : money(d.price), title: d.title || "",
       date: fmtDate(d.at, look.date && look.date.format), cancelled: !!d.cancelled,
+      unpaid: d.status === "payment_failed" || d.status === "cancelled", order: d.order != null ? String(d.order) : "",
     });
     const r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ png: art.png, width: art.width, height: art.height }), signal: AbortSignal.timeout(15000) });
@@ -147,7 +148,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         return;
       }
       if (msg.type === "printAgain" || msg.type === "printTest") {
-        const s = msg.sale || { num: 12, user: "pagesandpeonies", price: 12, at: new Date().toISOString() };
+        const s = msg.sale || { num: 12, user: "pagesandpeonies", price: 12, at: new Date().toISOString(), order: 17 };
         await printChit({ ...s, sale_id: msg.type === "printAgain" ? s.id : null, platform: msg.platform }, { force: true });
         reply({ ok: true });
         return;
@@ -162,7 +163,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
           // a new sale: print its chit here (a failed payment still gets one, so the lot stays organized)
           if (j.sale_id && msg.status !== "cancelled") {
             printChit({ sale_id: j.sale_id, platform: msg.platform, num: j.buyer_number, user: msg.buyer && (msg.buyer.username || msg.buyer.display_name),
-                        price: msg.price, at: msg.at, giveaway: msg.kind === "giveaway" }, { claim: true }).catch(() => {});
+                        price: msg.price, at: msg.at, giveaway: msg.kind === "giveaway", order: j.order_no }, { claim: true }).catch(() => {});
           }
         }
       }

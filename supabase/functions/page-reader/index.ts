@@ -119,11 +119,13 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc("record_live_order", { p_platform: platform, p_order: order });
     if (error) return json({ error: error.message }, 500);
     if (data?.sale_id && !data?.matched) await db.from("live_sales").update({ source: "page" }).eq("id", data.sale_id).like("platform_order_id", "PAGE-%");
-    if (data?.sale_id && studio) {
-      const { data: sl } = await db.from("live_sales").select("live_show_id").eq("id", data.sale_id).maybeSingle();
-      await stampStudio(sl?.live_show_id ?? null, studio);
+    let orderNo: number | null = null;
+    if (data?.sale_id) {
+      const { data: sl } = await db.from("live_sales").select("live_show_id, show_order_no").eq("id", data.sale_id).maybeSingle();
+      orderNo = sl?.show_order_no ?? null;
+      if (studio) await stampStudio(sl?.live_show_id ?? null, studio);
     }
-    return json({ ok: true, ...data });
+    return json({ ok: true, ...data, order_no: orderNo });
   }
 
   if (body?.type === "heartbeat") {

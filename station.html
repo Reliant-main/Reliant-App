@@ -505,7 +505,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     if (!showId) { sales = []; items = []; buyers = []; draw(); return; }
     const sid = showId;
     const [s, i, b] = await Promise.all([
-      sb.from("live_sales").select("id,live_buyer_id,total,subtotal,adj_price,spotlight_state,status,flag,order_created_at,received_at,chit_printed_at,title_chit_printed_at,transaction_type,reprint_requested_at,pay_note").eq("live_show_id", sid).order("order_created_at", { ascending: true }).order("id"),
+      sb.from("live_sales").select("id,live_buyer_id,total,subtotal,adj_price,spotlight_state,status,flag,order_created_at,received_at,chit_printed_at,title_chit_printed_at,transaction_type,reprint_requested_at,pay_note,show_order_no").eq("live_show_id", sid).order("order_created_at", { ascending: true }).order("id"),
       sb.from("live_sale_items").select("id,live_sale_id,isbn,item_text,scan_code,in_book_list,entry_method,scanned_at,books(title,author)").eq("live_show_id", sid).order("scanned_at").order("id"),
       sb.from("live_buyers").select("id,buyer_number,username,display_name,platform_buyer_id").eq("live_show_id", sid).order("buyer_number")
     ]);
@@ -693,7 +693,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
     return { number: b ? "#" + b.buyer_number : "?", user: b ? (b.username || b.display_name || "Buyer") : "No buyer",
              price: sale.transaction_type === "giveaway" ? "GIVEAWAY" : money(priceOf(sale)), title: withTitle && its.length ? its.map(itemTitle).join(" + ") : "",
              date: fmtDate(saleTime(sale), chit.date.format), unpaid: isCancelled(sale) || sale.status === "payment_failed",
-             books: its.length > 1 ? its.length : 0, order: sale.platform_order_id || "" };   // lot count (raised by the buyer #) once a lot's books are scanned to the sale
+             books: its.length > 1 ? its.length : 0, order: sale.show_order_no != null ? String(sale.show_order_no) : "" };   // order # = this show's own order count (1, 2, 3 ...)
   }
   // drawn by chit-render.js, the same engine the show computer's Page Reader prints with
   const chitArt = (sale, withTitle) => RelChit.render(effective(chit), chitData(sale, withTitle));
@@ -806,7 +806,7 @@ li.target .badge { background: var(--accent); color: var(--on-accent, #0e1915); 
   $("lyNumFont").innerHTML = $("lyTextFont").innerHTML = FONTS.map(f => `<option value="${esc(f)}" style="font-family:${esc(fam(f))}">${esc(f)}</option>`).join("");
   function sampleData(withTitle) {
     const s = sales[sales.length - 1];
-    const d = s ? chitData(s, withTitle) : { number: "#12", user: "✨pagesandpeonies🌸", price: "$12.00", title: "", date: fmtDate(new Date().toISOString(), draft.date.format), cancelled: false };
+    const d = s ? chitData(s, withTitle) : { number: "#12", user: "✨pagesandpeonies🌸", price: "$12.00", title: "", date: fmtDate(new Date().toISOString(), draft.date.format), cancelled: false, order: "17" };
     if (withTitle && !d.title) d.title = "A Lady's Guide to Fortune-Hunting";
     d.date = fmtDate(s ? saleTime(s) : new Date().toISOString(), draft.date.format);
     d.cancelled = false; d.unpaid = false;

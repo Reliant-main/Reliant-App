@@ -197,7 +197,7 @@
       if (tmt) ops.push(c => drawLine(c, tmt, cX(tmt, mx, cellW), y2 + (rowD - tmt.h) / 2));
       // order number in the bottom-right corner
       if (d.order) {
-        const ot = fitLine(M, String(d.order), txt, 800, cx + cw - rx, rowD * .6, cap("price") ? cap("price") * .8 : 0);
+        const ot = fitLine(M, String(d.order), txt, 800, cx + cw - rx, rowD * .6, Math.max(pt ? pt.px : 0, px || 0) || 0);   // about the size of the price or the date/time, whichever is bigger
         if (ot) ops.push(c => drawLine(c, ot, rx + Math.max(0, (cx + cw - rx - ot.w) / 2), y2 + Math.max(0, (rowD - ot.h) / 2)));
       }
       // payment didn't clear (failed, or the sale was voided for it): a warning sign, a black triangle with a white "!", in the top-right slot
