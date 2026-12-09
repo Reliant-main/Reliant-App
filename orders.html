@@ -111,6 +111,14 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
 .trunc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { font: 600 10.5px var(--f-ui); border-radius: 999px; padding: 1px 7px; margin-left: 6px; border: 1px solid var(--line); color: var(--muted); }
 .tag.new { color: var(--gilt); border-color: var(--gilt); }
+.sp { display: grid; gap: 12px; }
+.sp .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.sp label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.sp input, .sp select { font: 500 14px var(--f-ui); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.sp table { width: 100%; border-collapse: collapse; } .sp td, .sp th { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sp th { font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sp .x { all: unset; cursor: pointer; color: var(--muted); padding: 2px 6px; } .sp .x:hover { color: var(--bad); }
+.files { display: grid; gap: 6px; } .files .f { display: flex; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .basis { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--bad); border-radius: 10px; padding: 12px 14px; }
 .basis.set { border-color: var(--line); }
@@ -157,12 +165,17 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
       <div class="drop" id="drop">
         <p><b>Drop supplier order files here</b>, or</p>
         <button class="btn primary" id="btnPick" type="button">Choose files</button>
-        <p class="small">Book Depot Excel (.xls), Faire CSV, Texas Bookman PDF, or any supplier spreadsheet (.csv, .xlsx). A new layout is set up once, then recognized from then on.</p>
+        <p class="small">Book Depot Excel (.xls), Faire invoice PDF (one per brand) or CSV, Ingram packing list PDF, Texas Bookman PDF, or any supplier spreadsheet (.csv, .xlsx). A new layout is set up once, then recognized from then on. The file is kept with the order.</p>
         <input type="file" id="file" multiple accept=".csv,.xls,.xlsx,.pdf" hidden>
       </div>
     </section>
+    <section class="panel" id="spPanel">
+      <div class="ph"><div><h2>Store purchase</h2><span class="sub">Books bought in person (Ollie's and other stores): enter the receipt, and the books are saved as received.</span></div>
+        <button class="btn" id="spToggle" type="button">Enter a store purchase</button></div>
+      <div id="spForm" hidden></div>
+    </section>
     <div id="newOrders" style="display:contents"></div>
-    <p class="how">Approved orders are saved as on the way (not yet received). Landed cost per book is its price plus an equal share of the order's shipping. New titles are added to the book list; fill in their details in Book Info.</p>
+    <p class="how">Approved orders are saved as on the way (not yet received). Landed cost per book is its price plus an equal share of the order's shipping. New titles are added to the book list; fill in their details in Teleprompter information.</p>
   </section>
 
 
@@ -305,13 +318,152 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
           ${D.costs ? `<td class="num">${money(l.cost)}</td>` : ""}</tr>`).join("")}</tbody></table></div>
       ${o.damaged.length ? `<div><h3 style="margin:0 0 6px;font:600 15px var(--f-ui)">Damaged on arrival</h3>${o.damaged.map(d => `<div class="a">${int(d.qty)} × ${esc((o.lines.find(l => l.isbn === d.isbn) || {}).title || d.isbn)} · ${esc(d.type)} · ${dfmt(d.on)}</div>`).join("")}</div>` : ""}
       ${o.notes && !/^Imported from Purchase Ledger/.test(o.notes) ? `<p class="how">${esc(o.notes)}</p>` : o.est ? `<p class="how">Some received dates on this order were estimated when the records were moved over.</p>` : ""}
+      ${isMgr() ? `<div id="filesBox"><p class="how">Loading files…</p></div>` : ""}
       ${canRecv() && o.route > 0 ? `<div class="recv" id="recvBox"></div>` : ""}`;
     if ($("recvBox")) drawRecv(o);
+    if ($("filesBox")) drawFiles(o);
     const wasOpen = !$("drawer").hidden;
     $("drawer").hidden = false; if (!wasOpen) $("closeD").focus();
   }
   const closeDrawer = () => { $("drawer").hidden = true; openId = null; R = null; };
 
+
+  // ================================================================ files kept with an order (private "order-files" storage)
+  const safeName = n => String(n || "file").replace(/[^A-Za-z0-9._ -]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 120) || "file";
+  async function keepFile(orderId, file, kind, seq) {
+    try {
+      const path = `${orderId}/${Date.now()}-${safeName(file.name)}`;
+      const up = await sb().storage.from("order-files").upload(path, file, { upsert: false, contentType: file.type || undefined });
+      if (up.error) return up.error.message || "upload failed";
+      const { error } = await sb().rpc("order_attach_file", { p_order: orderId, p_kind: kind, p_path: path, p_name: file.name, p_size: file.size || null, p_receipt_seq: seq ?? null });
+      return error ? errMsg(error) : null;
+    } catch (e) { return errMsg(e); }
+  }
+  async function drawFiles(o) {
+    const box = $("filesBox"); if (!box) return;
+    const [fr, rr] = await Promise.all([
+      sb().from("order_files").select("id,kind,path,file_name,size_bytes,uploaded_at").eq("order_id", o.id).order("uploaded_at"),
+      sb().from("order_receipts").select("seq,subtotal,tax,photo_file_id").eq("order_id", o.id).order("seq")]);
+    if (openId !== o.id || !$("filesBox")) return;
+    const F = fr.data || [], RC = rr.data || [];
+    const kb = n => n ? (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB") : "";
+    box.innerHTML = `<h3 style="margin:0 0 6px;font:600 15px var(--f-ui)">Files</h3>
+      ${RC.length ? `<div class="a" style="margin-bottom:6px">${RC.map(r => `Receipt ${r.seq}: ${money(r.subtotal)} + ${money(r.tax)} tax`).join(" · ")}</div>` : ""}
+      <div class="files">${F.length ? F.map(f => `<div class="f"><span><b>${esc(f.file_name)}</b> <span class="a">${f.kind === "receipt_photo" ? "receipt photo" : "supplier file"}${f.size_bytes ? " · " + kb(f.size_bytes) : ""}</span></span><button class="btn" type="button" data-dl="${esc(f.path)}">Download</button></div>`).join("")
+        : `<p class="how">No file kept with this order.</p>`}</div>
+      <div class="actions" style="margin-top:8px"><button class="btn" type="button" id="addFileBtn">Add a file</button><input type="file" id="addFile" hidden><span id="fileMsg"></span></div>`;
+    box.querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => {
+      const { data, error } = await sb().storage.from("order-files").createSignedUrl(b.dataset.dl, 120, { download: true });
+      if (error) { $("fileMsg").innerHTML = bad(errMsg(error)); return; }
+      window.open(data.signedUrl, "_blank", "noopener");
+    });
+    $("addFileBtn").onclick = () => $("addFile").click();
+    $("addFile").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      $("fileMsg").textContent = "Uploading…";
+      const err = await keepFile(o.id, f, /^image\//.test(f.type) ? "receipt_photo" : "supplier_file");
+      if (err) { $("fileMsg").innerHTML = bad(err); return; }
+      drawFiles(o);
+    };
+  }
+
+  // ================================================================ store purchase (receipt entry)
+  let SP = null;
+  const spBlank = () => ({ store: "OL", location: "", date: todayISO(), notes: "", receipts: [{ subtotal: "", tax: "", file: null }], lines: [{ isbn: "", title: "", qty: 1, price: "" }], msg: "" });
+  function spTotals() {
+    const sub = SP.receipts.reduce((a, r) => a + (numv(r.subtotal) || 0), 0), tax = SP.receipts.reduce((a, r) => a + (numv(r.tax) || 0), 0);
+    const lines = SP.lines.reduce((a, l) => a + (+l.qty || 0) * (numv(l.price) || 0), 0);
+    return { sub, tax, lines, rate: sub > 0 ? tax / sub : 0, gap: Math.round((lines - sub) * 100) / 100 };
+  }
+  function drawSP() {
+    const box = $("spForm"); if (!SP) { box.hidden = true; $("spToggle").textContent = "Enter a store purchase"; return; }
+    box.hidden = false; $("spToggle").textContent = "Cancel";
+    const sups = Object.keys((D && D.suppliers) || {}).sort((a, b) => SUPNAME(a).localeCompare(SUPNAME(b)));
+    box.innerHTML = `<div class="sp">
+      <div class="row">
+        <label class="f">Store<select data-sp="store">${sups.map(c => `<option value="${esc(c)}"${c === SP.store ? " selected" : ""}>${esc(SUPNAME(c))}</option>`).join("")}</select></label>
+        <label class="f">Location (optional)<input data-sp="location" value="${esc(SP.location)}" placeholder="e.g. Wichita West"></label>
+        <label class="f">Purchase date<input type="date" data-sp="date" value="${esc(SP.date)}" max="${todayISO()}"></label>
+      </div>
+      <div><table><thead><tr><th>Receipt</th><th>Subtotal</th><th>Tax</th><th>Photo (optional)</th><th></th></tr></thead><tbody>${
+        SP.receipts.map((r, i) => `<tr><td>${i + 1}</td><td><input data-r="${i}" data-k="subtotal" inputmode="decimal" value="${esc(r.subtotal)}" style="width:110px" placeholder="0.00"></td>
+          <td><input data-r="${i}" data-k="tax" inputmode="decimal" value="${esc(r.tax)}" style="width:90px" placeholder="0.00"></td>
+          <td><input type="file" accept="image/*,.pdf" data-rf="${i}">${r.file ? `<div class="a">${esc(r.file.name)}</div>` : ""}</td>
+          <td>${SP.receipts.length > 1 ? `<button class="x" type="button" data-rx="${i}" title="Remove this receipt">✕</button>` : ""}</td></tr>`).join("")}</tbody></table>
+        <button class="btn" type="button" data-add="r" style="margin-top:6px">+ Another receipt</button></div>
+      <div><table><thead><tr><th>ISBN</th><th>Title</th><th>Qty</th><th>Price each</th><th>Line</th><th>Cost with tax</th><th></th></tr></thead><tbody>${
+        SP.lines.map((l, i) => `<tr><td><input data-l="${i}" data-k="isbn" value="${esc(l.isbn)}" style="width:150px" placeholder="Scan or type"></td>
+          <td><input data-l="${i}" data-k="title" value="${esc(l.title)}" style="width:min(320px,40vw)"><div class="a" data-ln="${i}"></div></td>
+          <td><input data-l="${i}" data-k="qty" inputmode="numeric" value="${esc(l.qty)}" style="width:60px"></td>
+          <td><input data-l="${i}" data-k="price" inputmode="decimal" value="${esc(l.price)}" style="width:90px" placeholder="0.00"></td>
+          <td data-lt="${i}"></td><td data-lc="${i}"></td>
+          <td>${SP.lines.length > 1 ? `<button class="x" type="button" data-lx="${i}" title="Remove this line">✕</button>` : ""}</td></tr>`).join("")}</tbody></table>
+        <button class="btn" type="button" data-add="l" style="margin-top:6px">+ Another book</button></div>
+      <ul class="checks" id="spChecks"></ul>
+      <label class="f">Notes (optional)<input data-sp="notes" value="${esc(SP.notes)}"></label>
+      <div class="actions"><button class="btn primary" type="button" id="spSave" disabled>Save the store purchase</button><span id="spMsg">${SP.msg || ""}</span></div>
+    </div>`;
+    spRefresh();
+  }
+  // totals, checks and the Save button, without redrawing the fields being typed in
+  function spRefresh() {
+    if (!SP || !$("spChecks")) return;
+    const T = spTotals(), okLines = SP.lines.filter(l => (l.isbn || l.title) && +l.qty > 0);
+    const matches = T.sub > 0 && Math.abs(T.gap) < 0.02;
+    SP.lines.forEach((l, i) => {
+      const c = $("spForm").querySelector(`[data-lt="${i}"]`); if (c) c.textContent = money((+l.qty || 0) * (numv(l.price) || 0));
+      const d = $("spForm").querySelector(`[data-lc="${i}"]`); if (d) d.textContent = numv(l.price) ? money(numv(l.price) * (1 + T.rate)) : "–";
+      const n = $("spForm").querySelector(`[data-ln="${i}"]`);
+      if (n) { n.className = "a" + (l.isbn && !isbnOk(l.isbn) ? " no" : ""); n.textContent = !l.isbn ? (l.title ? "No ISBN: gets a house code" : "") : !isbnOk(l.isbn) ? "Not a valid ISBN (it would get a house code)" : l.known ? "In the book list" : "New title"; }
+    });
+    $("spChecks").innerHTML = `<li>${matches ? `<span class="ok">✓</span> Books add up to the receipt subtotal${SP.receipts.length > 1 ? "s" : ""}: ${money(T.sub)}.` : `<span class="no">✕</span> Books add up to ${money(T.lines)}; receipt subtotal${SP.receipts.length > 1 ? "s add" : " adds"} up to ${money(T.sub)}.`}</li>
+      <li><span class="ok">✓</span> Tax ${money(T.tax)} (${(T.rate * 100).toFixed(2)}%) goes into each book's cost. Saved as received on ${SP.date ? dfmt(SP.date) : "–"}.</li>`;
+    $("spSave").disabled = !(matches && okLines.length && SP.date);
+  }
+  $("spToggle").onclick = async () => {
+    if (SP) { SP = null; drawSP(); return; }
+    try { await bookInfo(); } catch (e) { $("err").hidden = false; $("err").textContent = "Couldn't load the book list: " + errMsg(e); return; }
+    SP = spBlank(); if (!(D && D.suppliers && D.suppliers.OL)) SP.store = Object.keys((D && D.suppliers) || { OTHER: 1 })[0]; drawSP();
+  };
+  function spSet(t) {
+    if (t.dataset.sp) SP[t.dataset.sp] = t.value;
+    else if (t.dataset.r) SP.receipts[+t.dataset.r][t.dataset.k] = t.value;
+    else if (t.dataset.l) SP.lines[+t.dataset.l][t.dataset.k] = t.value;
+    else return false;
+    return true;
+  }
+  $("spForm").addEventListener("input", e => { if (SP && spSet(e.target)) spRefresh(); });
+  $("spForm").addEventListener("change", e => {
+    const t = e.target; if (!SP) return;
+    if (t.dataset.rf) { SP.receipts[+t.dataset.rf].file = t.files[0] || null; return; }
+    spSet(t);
+    if (t.dataset.l && t.dataset.k === "isbn") {   // look the ISBN up and fill the title in place
+      const l = SP.lines[+t.dataset.l], k = isbnOk(l.isbn) ? key13(l.isbn) : "", h = k && BOOKS && BOOKS.get(k);
+      l.known = !!h;
+      if (h && !l.title) { l.title = h.title; const ti = $("spForm").querySelector(`[data-l="${t.dataset.l}"][data-k="title"]`); if (ti) ti.value = h.title; }
+    }
+    spRefresh();
+  });
+  $("spForm").addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b || !SP) return;
+    if (b.dataset.add === "r") SP.receipts.push({ subtotal: "", tax: "", file: null });
+    else if (b.dataset.add === "l") SP.lines.push({ isbn: "", title: "", qty: 1, price: "" });
+    else if (b.dataset.rx) SP.receipts.splice(+b.dataset.rx, 1);
+    else if (b.dataset.lx) SP.lines.splice(+b.dataset.lx, 1);
+    else if (b.id === "spSave") {
+      b.disabled = true; b.textContent = "Saving…";
+      const lines = SP.lines.filter(l => (l.isbn || l.title) && +l.qty > 0).map(l => ({ isbn: isbnOk(l.isbn) ? key13(l.isbn) : l.isbn, house: !isbnOk(l.isbn), title: l.title, qty: +l.qty, price: numv(l.price) }));
+      const p = { store_code: SP.store, store_name: SUPNAME(SP.store), location: SP.location, date: SP.date, notes: SP.notes,
+        receipts: SP.receipts.map((r, i) => ({ seq: i + 1, subtotal: numv(r.subtotal) || 0, tax: numv(r.tax) || 0 })), lines };
+      const { data, error } = await sb().rpc("store_purchase_create", { p });
+      if (error) { SP.msg = bad(errMsg(error)); drawSP(); return; }
+      const errs = [];
+      for (const [i, r] of SP.receipts.entries()) if (r.file) { const er = await keepFile(data.order_id, r.file, "receipt_photo", i + 1); if (er) errs.push(`receipt ${i + 1} photo: ${er}`); }
+      const done = `<span class="ok">Saved as ${esc(data.order_number)}: ${int(data.units)} books received.${data.new_titles ? ` ${int(data.new_titles)} new title${data.new_titles === 1 ? "" : "s"} added; fill in their details in Teleprompter information.` : ""}</span>${errs.length ? ` <span class="no">Not kept: ${esc(errs.join("; "))}. Open the order to add them.</span>` : ""}`;
+      SP = spBlank(); SP.msg = done; BOOKS = null; await bookInfo().catch(() => {}); await load(); drawSP(); return;
+    } else return;
+    drawSP();
+  });
 
   // ================================================================ receiving a box
   const numv = v => { if (typeof v === "number") return v; const n = parseFloat(String(v ?? "").replace(/[$,\s]/g, "")); return isFinite(n) ? n : NaN; };
@@ -735,7 +887,8 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
         lines: o.lines.filter(l => l.include).map(l => ({ isbn: l.ok ? key13(l.isbn) : l.isbn, house: !l.ok && l.house, title: l.title, author: l.author, qty: l.qty, unit: Math.round(unitCost(o, l) * 10000) / 10000, landed: landed(o, l) })) };
       const { data, error } = await sb().rpc("order_create", { p: payload });
       if (error) { btn.disabled = false; btn.textContent = "Try again"; r.innerHTML = bad(errMsg(error)); return; }
-      o.done = `<span class="ok">Saved: ${int(data.lines)} titles, ${int(data.units)} books, on the way.${data.new_titles ? ` ${int(data.new_titles)} new title${data.new_titles === 1 ? "" : "s"} added to the book list; fill in their details in Book Info.` : ""}</span>`;
+      const keptErr = o.fileObj ? await keepFile(data.order_id, o.fileObj, "supplier_file") : null;
+      o.done = `<span class="ok">Saved: ${int(data.lines)} titles, ${int(data.units)} books, on the way.${data.new_titles ? ` ${int(data.new_titles)} new title${data.new_titles === 1 ? "" : "s"} added to the book list; fill in their details in Teleprompter information.` : ""}${o.fileObj && !keptErr ? " The file is kept with the order." : ""}</span>${keptErr ? ` <span class="no">The order is saved, but its file wasn't kept: ${esc(keptErr)}. Open the order and add it there.</span>` : ""}`;
       BOOKS = null; await bookInfo().catch(() => {}); await load(); drawNew();
     };
     return p;
@@ -783,7 +936,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
       LAYOUTS.set(id, L);
       const parsed = readWithLayout(rows, L);
       if (!parsed.lines.length) { r.innerHTML = bad("No lines with a quantity and price were found with these columns."); return; }
-      parsed.file = o.fileName;
+      parsed.file = o.fileName; parsed.fileObj = o.fileObj;
       NEW[NEW.indexOf(o)] = enrich(parsed); drawNew();
     };
     return p;
@@ -793,8 +946,8 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     try { await Promise.all([bookInfo(), loadLayouts()]); } catch (e) { $("err").hidden = false; $("err").textContent = "Couldn't load the book list: " + errMsg(e); return; }
     for (const f of files) {
       try {
-        const o = await readFile(f); o.file = f.name;
-        if (o.needsMapping) { NEW.push(o); continue; }
+        const o = await readFile(f); o.file = f.name; o.fileObj = f;
+        if (o.needsMapping) { o.fileObj = f; NEW.push(o); continue; }
         if (!o.lines.length) throw new Error("No order lines were found in it.");
         NEW.push(enrich(o));
       } catch (e) { $("err").hidden = false; $("err").textContent = `Couldn't read ${f.name}. ${errMsg(e)}`; }

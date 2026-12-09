@@ -472,7 +472,7 @@ tr:last-child td { border-bottom: 0; }
     const pickRaw = async () => {
       const d = clean(inp.value); if (d.length < 10) return;
       const it = await findIsbn(d); list.hidden = true; inp.value = "";
-      if (it) onPick(it); else onPick(null, `ISBN ${d} isn't in the book list. Add it in Book Info first.`);
+      if (it) onPick(it); else onPick(null, `ISBN ${d} isn't in the book list. Add it in Teleprompter information first.`);
     };
     inp.addEventListener("input", () => { sel = 0; draw(); });
     inp.addEventListener("keydown", e => {
@@ -511,7 +511,7 @@ tr:last-child td { border-bottom: 0; }
     const d = clean($("cq").value); if (d.length < 10) return;
     e.stopImmediatePropagation(); e.preventDefault(); $("cq").value = ""; $("cRes").hidden = true;
     const it = await findIsbn(d);
-    if (!it) { $("cMsg").innerHTML = bad(`ISBN ${d} isn't in the book list. Add it in Book Info, then scan it again.`); return; }
+    if (!it) { $("cMsg").innerHTML = bad(`ISBN ${d} isn't in the book list. Add it in Teleprompter information, then scan it again.`); return; }
     addCount(it, 1, true, $("cDmgScan").checked ? 1 : 0);
   }, true);
   wireSearch($("cq"), $("cRes"), (it, msg) => {
