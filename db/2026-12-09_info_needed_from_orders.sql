@@ -1,8 +1,8 @@
 -- Titles needing Teleprompter information, straight from recent orders.
 -- Every book on an order that is still on the way, or was received in the last p_days days (default 30),
--- and is missing anything Book Spotlight shows on the TV: author, Goodreads score, genre, synopsis
--- (and spice for romance). Always current: it reads the orders and the book info each time, so an order
--- added in Buying shows up here at once. Used by Shows > Teleprompter information > "From recent orders",
+-- and is missing essential TV info: author, Goodreads score, genre (and spice for romance).
+-- The synopsis is a bonus, not essential, so it doesn't put a book on this list (Rico, 2026-12-09).
+-- Always current: it reads the orders and the book info each time, so an order added in Buying shows up here at once. Used by Shows > Teleprompter information > "From recent orders",
 -- by the message after saving an order, and by Claude when asked to fill in the list.
 -- Held for the go-live block. Safe to run more than once.
 
@@ -23,7 +23,6 @@ returns jsonb language sql stable security definer set search_path = public as $
         case when coalesce(b.author, '') = '' then 'author' end,
         case when b.gr_score is null then 'Goodreads' end,
         case when not exists (select 1 from book_genres bg where bg.isbn = b.isbn) then 'genre' end,
-        case when coalesce(d.synopsis, '') = '' then 'synopsis' end,
         case when b.spice is null and exists (select 1 from book_genres bg join g on g.id = bg.genre_id where bg.isbn = b.isbn and g.spice) then 'spice' end
       ], null) missing
     from books b left join book_display_info d on d.isbn = b.isbn
@@ -41,3 +40,6 @@ $$;
 
 revoke all on function info_needed_from_orders(int) from public, anon;
 grant execute on function info_needed_from_orders(int) to authenticated;
+
+-- Book Depot: flag an order late only after 16 days (Rico, 2026-12-09; was 10)
+update suppliers set late_after_days = 16 where code = 'BD';

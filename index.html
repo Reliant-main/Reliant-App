@@ -136,6 +136,16 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 .hk .k { font-size: 12px; font-weight: 500; color: var(--muted); }
 .hk .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .hk .d { font-size: 12px; color: var(--muted); }
+/* money on the home screen stays hidden until asked for, then hides again after 30 seconds */
+#homeView:not(.money) .priv, #homeView:not(.money) .priv-tile { display: none; }
+#homeView.money .mask, #homeView.money .privbox { display: none; }
+.mask { color: var(--muted); letter-spacing: .1em; }
+.hk button.privbox { all: unset; box-sizing: border-box; cursor: pointer; background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.hk button.privbox:hover { border-color: var(--accent); }
+.hk button.privbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hk .privbox .v { font-size: 18px; color: var(--muted); letter-spacing: .12em; }
+.hk .privbox .d b { color: var(--accent); }
+.hk .priv-tile .d .hide { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; margin-left: 6px; }
 .cols { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .cols > .pane:first-child { flex: 1 1 300px; }
 .cols > .pane:last-child { flex: 2 1 460px; min-width: 0; }
@@ -463,6 +473,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     if (push) history.pushState({ k: "settings" }, "", "#settings");
   }
   function goHome(push) {
+    hideMoney();                       // money is hidden again every time Home opens
     here = { grp: "home", kid: null }; if (push) { openGrps = new Set(); saveOpen(); } markNav(); closeNav();
     document.title = "Reliant Workspace";
     $("sectionFrame").hidden = true; $("homeView").hidden = false;
@@ -485,7 +496,25 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   $("scrim").onclick = closeNav;
   document.addEventListener("click", e => { const d = $("userMenu"); if (d.open && !d.contains(e.target)) d.open = false; });
   $("userMenu").addEventListener("click", e => { if (e.target.closest(".usermenu button")) $("userMenu").open = false; });
-  $("homeView").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) goKid(b.dataset.go); });
+  $("homeView").addEventListener("click", e => {
+    if (e.target.closest("[data-reveal]")) { showMoney(); return; }
+    if (e.target.closest("[data-hidenow]")) { hideMoney(); return; }
+    const b = e.target.closest("[data-go]"); if (b) goKid(b.dataset.go);
+  });
+  // revenue and profit on the home screen: hidden by default; shown for 30 seconds when asked, then hidden again
+  let moneyTimer = null, moneyUntil = 0;
+  function showMoney() {
+    moneyUntil = Date.now() + 30000; $("homeView").classList.add("money");
+    clearInterval(moneyTimer); tickMoney(); moneyTimer = setInterval(tickMoney, 500);
+  }
+  function tickMoney() {
+    const s = Math.ceil((moneyUntil - Date.now()) / 1000);
+    if (s <= 0) { hideMoney(); return; }
+    document.querySelectorAll("#hKpis .cd").forEach(c => { c.textContent = ` · hides in ${s}s`; });
+  }
+  function hideMoney() { clearInterval(moneyTimer); moneyTimer = null; $("homeView").classList.remove("money"); }
+  addEventListener("pagehide", hideMoney);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hideMoney(); });
 
   // search: opens Inventory › On hand with every title, filtered to what was typed
   $("searchForm").onsubmit = e => {
@@ -587,8 +616,8 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       const sold = last30.reduce((a, s) => a + s.sold, 0), rev = last30.reduce((a, s) => a + s.rev, 0);
       const fin = MANAGER.includes(me.role);   // operators and scanners see no money on the home screen
       const k = fin ? [
-        ["Revenue", money(rev), `${int(last30.length)} shows · ${last30.length ? money(rev / last30.length) : "–"} per show`],
-        ...(D.costs ? [["Profit", money(last30.reduce((a, s) => a + (+s.after || 0), 0)), "after giveaways"]] : []),
+        ["Revenue", money(rev), `${int(last30.length)} shows · ${last30.length ? money(rev / last30.length) : "–"} per show`, "priv"],
+        ...(D.costs ? [["Profit", money(last30.reduce((a, s) => a + (+s.after || 0), 0)), "after giveaways", "priv"]] : []),
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""],
         ...["new", "used"].map(t => { const l = last30.filter(s => s.type === t), n = l.reduce((a, s) => a + s.sold, 0), r = l.reduce((a, s) => a + s.rev, 0);
           return [`Average sale · ${t === "new" ? "New" : "Used"}`, n ? money(r / n) : "–", n ? `per book · ${int(n)} sold` : "per book"]; })
@@ -596,12 +625,14 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
         ["Shows", int(last30.length), "in the last 30 days"],
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""]
       ];
-      $("hKpis").innerHTML = k.map(([a, b, c]) => `<div class="kpi"><span class="k">${a}</span><span class="v">${b}</span><span class="d">${esc(c)}</span></div>`).join("");
+      const privNames = k.filter(x => x[3]).map(x => x[0]).join(" & ");
+      $("hKpis").innerHTML = (privNames ? `<button type="button" class="kpi privbox" data-reveal><span class="k">${esc(privNames)}</span><span class="v">• • • • •</span><span class="d">Hidden · <b>Show for 30 seconds</b></span></button>` : "")
+        + k.map(([a, b, c, p]) => `<div class="kpi${p ? " priv-tile" : ""}"><span class="k">${a}</span><span class="v">${b}</span><span class="d">${esc(c)}${p ? `<span class="cd"></span><button type="button" class="hide" data-hidenow>Hide</button>` : ""}</span></div>`).join("");
       $("hNote").textContent = "Shows in the last 30 days";
       const recent = [...shows].sort((a, b) => b.date.localeCompare(a.date) || b.name.localeCompare(a.name)).slice(0, 6);
       const tag = t => `<span class="tag ${t === "new" ? "" : esc(t)}">${t === "new" ? "New" : t === "used" ? "Used" : "Vintage"}</span>`;
       $("recent").innerHTML = recent.length ? `<table><tbody>${recent.map(s => `<tr class="click" data-go="fulfillment:All shows"><td><div class="t">${esc(s.name)} ${tag(s.type)}</div><div class="a">${esc(dShort(s.date))} · ${esc(PLAT[s.plat] || s.plat)}</div></td>
-        <td class="num">${int(s.sold)} sold${fin ? `<div class="a">${money(s.rev)}</div>` : ""}</td>${fin && D.costs ? `<td class="num"><b>${money(s.after)}</b><div class="a">profit</div></td>` : ""}</tr>`).join("")}</tbody></table>`
+        <td class="num">${int(s.sold)} sold${fin ? `<div class="a"><span class="priv">${money(s.rev)}</span><span class="mask">•••</span></div>` : ""}</td>${fin && D.costs ? `<td class="num"><b><span class="priv">${money(s.after)}</span><span class="mask">•••</span></b><div class="a">profit</div></td>` : ""}</tr>`).join("")}</tbody></table>`
         : `<div class="ok-line">No shows yet.</div>`;
       const open = shows.filter(s => !s.closed && s.status === "live");
       if (open.length) att.push(["warn", open.length, `Show${open.length === 1 ? "" : "s"} not closed yet`, "fulfillment:All shows"]);

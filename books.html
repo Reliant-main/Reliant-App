@@ -160,7 +160,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     <div class="chips" id="filters" role="group" aria-label="Filter"></div>
     <div class="tbl" id="tbl"></div>
     <div id="more"></div>
-    <p class="how"><b>From recent orders</b> lists books on an order that's still on the way or was received in the last 30 days and is missing an author, Goodreads score, genre or synopsis (and spice for romance), the details Book Spotlight shows on the TV. It updates by itself when an order is added in Buying. To fill them all in at once, ask Claude: "Fill in the Teleprompter information for the recent-orders list." <b>Info needed (all stock)</b> is the same check across everything in stock or on order.</p>
+    <p class="how"><b>From recent orders</b> lists books on an order that's still on the way or was received in the last 30 days and is missing an author, Goodreads score or genre (and spice for romance), the essential details Book Spotlight shows on the TV. A missing synopsis doesn't count; it's a bonus. It updates by itself when an order is added in Buying. To fill them all in at once, ask Claude: "Fill in the Teleprompter information for the recent-orders list." <b>Info needed (all stock)</b> is the same check across everything in stock or on order.</p>
   </section>
 </div>
 <div class="drawer" id="drawer" hidden><div class="card" id="drawerCard" role="dialog" aria-modal="true" aria-label="Edit book"></div></div>
@@ -197,7 +197,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
   function missing(x) {
     const m = [];
     if (!x.author) m.push("author"); if (x.gr == null) m.push("Goodreads"); if (!x.genres.length) m.push("genre");
-    if (!x.synopsis) m.push("synopsis"); if (romance(x) && x.spice == null) m.push("spice");
+    if (romance(x) && x.spice == null) m.push("spice");   // the synopsis is a bonus, not essential, so it isn't listed as missing
     return m;
   }
   // "From recent orders": books on an order that's still on the way or was received in the last 30 days,
