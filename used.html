@@ -84,6 +84,7 @@ tr:last-child td { border-bottom: 0; }
 </style>
 <style>
 .soon { border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; font-size: 14px; color: var(--ink-2); }
+.down { color: var(--bad); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }
 .loadcard h3 { margin: 0; font: 400 24px/1.15 var(--f-display); }
 .drawer .card { width: min(760px, 100%); }
@@ -129,7 +130,7 @@ tr:last-child td { border-bottom: 0; }
 
   <section class="panel">
     <div class="ph"><div><h2>Loads</h2><span class="sub">What each load of used books cost and has brought back</span></div></div>
-    <div id="loads" class="grid2"></div>
+    <div class="tbl" id="loads"></div>
   </section>
 
   <section class="panel ful" id="srcPanel" hidden>
@@ -144,11 +145,6 @@ tr:last-child td { border-bottom: 0; }
     <div class="tbl" id="dueTbl"></div>
   </section>
 
-  <section class="panel">
-    <div class="ph"><div><h2>Used and vintage shows</h2><span class="sub" id="showsSub"></span></div></div>
-    <div class="tbl" id="showsTbl"></div>
-    <p class="how">Click a show for its speed-round and condition breakdown. Sell-through counts books sold out of books shown (sales plus R’s).</p>
-  </section>
   <section class="panel cons" id="consPanel" hidden>
     <div class="ph"><div><h2>Consignors</h2><span class="sub">Owed each month: their share of the after-fees amount on every book they consigned. That share is counted as the book’s cost, so profit here is already after paying them.</span></div></div>
     <div class="tbl" id="consBody"></div>
@@ -302,18 +298,18 @@ tr:last-child td { border-bottom: 0; }
       ["Sell-through", tot.sold + tot.rej ? Math.round(100 * tot.sold / (tot.sold + tot.rej)) + "%" : "–", `${int(tot.rej)} R’s recorded`]
     ].map(([k, v, d]) => `<div class="kpi"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${esc(d)}</span></div>`).join("");
 
-    $("loads").innerHTML = D.loads.length ? D.loads.map(l => {
-      const cost = +l.purchase_and_freight || 0, back = +l.total_return_vs_cost || 0, live = +l.live_profit || 0;
-      return `<div class="panel loadcard">
-        <div><span class="eyebrow">${esc(l.source_code)}${l.received_on ? " · arrived " + dfmt(l.received_on) : ""}</span><h3>${esc(l.name)}</h3></div>
-        <div class="kpis">
-          <div class="kpi"><span class="k">Books kept</span><span class="v">${int(l.books_kept)}</span><span class="d">${l.total_scanned ? `of ${int(l.total_scanned)} scanned` : "sold live so far"}</span></div>
-          <div class="kpi"><span class="k">Cost per book</span><span class="v">${money(l.cost_per_kept_book)}</span><span class="d">${l.labor_cost ? `${money(l.true_cost_per_kept_book)} with labor` : "no labor logged yet"}</span></div>
-          <div class="kpi"><span class="k">Sold live</span><span class="v">${int(l.live_sold)}</span><span class="d">${money(l.live_revenue)} revenue</span></div>
-          <div class="kpi"><span class="k">Return so far</span><span class="v">${money(back)}</span><span class="d">after the load’s ${money(cost)} cost</span></div>
-        </div>
-        <p class="how">${l.last_checkin ? `Back end at last check-in (${dfmt(l.last_checkin)}): ${int(l.backend_sold)} sold, ${money(l.backend_revenue)}.` : "No back-end check-ins yet."}${l.books_per_hour ? ` Scanning pace ${l.books_per_hour} books an hour.` : ""} Live profit ${money(live)}.</p>
-      </div>`; }).join("") : `<p class="empty">No loads yet.</p>`;
+    // one row per load, like Sources: the load on the left, its numbers on the end
+    $("loads").innerHTML = D.loads.length ? `<table><thead><tr><th class="plain">Load</th><th class="plain num">Books kept</th><th class="plain num">Cost per book</th><th class="plain num hide-sm">Sold live</th><th class="plain num hide-sm">Live revenue</th><th class="plain num">Return so far</th><th class="plain hide-sm">Back end</th></tr></thead><tbody>${
+      D.loads.map(l => {
+        const cost = +l.purchase_and_freight || 0, back = +l.total_return_vs_cost || 0;
+        return `<tr><td><div class="t">${esc(l.name)}</div><div class="a">${esc(l.source_code)}${l.received_on ? " · arrived " + dfmt(l.received_on) : ""}${l.books_per_hour ? ` · ${l.books_per_hour} books/hr scanning` : ""}</div></td>
+          <td class="num">${int(l.books_kept)}${l.total_scanned ? `<div class="a">of ${int(l.total_scanned)} scanned</div>` : ""}</td>
+          <td class="num">${money(l.cost_per_kept_book)}${l.labor_cost ? `<div class="a">${money(l.true_cost_per_kept_book)} with labor</div>` : ""}</td>
+          <td class="num hide-sm">${int(l.live_sold)}</td>
+          <td class="num hide-sm">${money(l.live_revenue)}<div class="a">${money(l.live_profit)} profit</div></td>
+          <td class="num"><span class="${back < 0 ? "down" : ""}">${money(back)}</span><div class="a">after ${money(cost)} cost</div></td>
+          <td class="hide-sm">${l.last_checkin ? `${int(l.backend_sold)} sold · ${money(l.backend_revenue)}<div class="a">checked ${dfmt(l.last_checkin)}</div>` : '<span class="a">no check-ins yet</span>'}</td></tr>`; }).join("")}</tbody></table>`
+      : `<p class="empty">No loads yet.</p>`;
 
     const due = D.checkins_due || [];
     $("duePanel").hidden = false;
@@ -321,12 +317,6 @@ tr:last-child td { border-bottom: 0; }
       due.map(c => `<tr><td>${esc(c.name)}</td><td>${int(c.milestone_days)}-day</td><td>${dfmt(c.due_on)} ${c.days_until_due < 0 ? `<span class="pill bad">${-c.days_until_due} days late</span>` : c.days_until_due === 0 ? '<span class="pill">today</span>' : `<span class="a">in ${c.days_until_due} days</span>`}</td></tr>`).join("")}</tbody></table>`
       : `<p class="empty">None due. Check-ins start once a load has an arrival date. The pre-system load doesn’t have one, so it never comes due.</p>`;
 
-    $("showsSub").textContent = `${int(S.length)} shows`;
-    $("showsTbl").innerHTML = S.length ? `<table><thead><tr><th class="plain">Show</th><th class="plain num">Sold</th><th class="plain num hide-sm">Speed</th><th class="plain num">Revenue</th><th class="plain num hide-sm">Sell-through</th><th class="plain num">Profit</th></tr></thead><tbody>${
-      S.map(s => `<tr class="trow" tabindex="0" data-id="${s.id}"><td><div class="t">${esc(s.name)} <span class="tag ${s.type}">${s.type === "vintage" ? "Vintage" : "Used"}</span>${s.closed ? ' <span class="pill ok">Closed</span>' : s.status === "live" ? ' <span class="pill">in Staging</span>' : ""}</div><div class="a">${dfmt(s.date)} · ${esc(PLAT[s.plat] || s.plat)}</div></td>
-        <td class="num">${int(s.sold)}</td><td class="num hide-sm">${s.speed ? int(s.speed) : "–"}</td><td class="num">${money(s.rev)}</td>
-        <td class="num hide-sm">${s.rej ? Math.round(100 * s.sold / (s.sold + s.rej)) + "%" : "–"}</td><td class="num">${money(s.profit)}</td></tr>`).join("")}</tbody></table>`
-      : `<p class="empty">No used or vintage shows yet.</p>`;
     window.__S = S;
   }
   function openShow(id) {
@@ -462,8 +452,6 @@ tr:last-child td { border-bottom: 0; }
       fulLoad(fShowId);
     }
   });
-  $("showsTbl").addEventListener("click", e => { const r = e.target.closest(".trow"); if (r) openShow(r.dataset.id); });
-  $("showsTbl").addEventListener("keydown", e => { if (e.key === "Enter") { const r = e.target.closest(".trow"); if (r) openShow(r.dataset.id); } });
   $("drawer").addEventListener("click", e => { if (e.target === $("drawer")) $("drawer").hidden = true; });
   document.addEventListener("keydown", e => { if (e.key === "Escape") $("drawer").hidden = true; });
   $("btnRefresh").onclick = load;
