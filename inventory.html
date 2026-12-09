@@ -140,6 +140,7 @@ tr:last-child td { border-bottom: 0; }
     <button type="button" role="tab" data-t="count" id="tabCount" hidden>Count</button>
     <button type="button" role="tab" data-t="adjust" id="tabAdjust" hidden>Adjust &amp; damage</button>
     <button type="button" role="tab" data-t="used">Used books <span class="n" id="nUsed"></span></button>
+    <button type="button" role="tab" data-t="stickers">Copy stickers <span class="n" id="nStk"></span></button>
   </nav>
 
   <section data-pane="count" style="display:contents" hidden>
@@ -254,6 +255,28 @@ tr:last-child td { border-bottom: 0; }
     <p class="how">Every used copy in stock, one row per copy, from the scanning stations. Box is the stream box the Scan Helper assigned; the tag (BE ACCEPT or SBYB) says where it goes if it doesn't sell.</p>
   </section>
 
+  <section class="panel" data-pane="stickers" hidden>
+    <div class="ph">
+      <div><h2>Look up a book</h2><span class="sub">Scan a copy sticker (U…) or an ISBN</span></div>
+      <input type="search" class="search" id="stkScan" placeholder="Scan a sticker or ISBN, then Enter" aria-label="Scan a sticker or ISBN" autocomplete="off">
+    </div>
+    <div id="stkFound"></div>
+  </section>
+  <section class="panel" data-pane="stickers" hidden>
+    <div class="ph">
+      <div><h2>Copy stickers</h2><span class="sub" id="stkSub"></span></div>
+      <div class="row">
+        <input type="search" class="search" id="stkQ" placeholder="Search title, author, ISBN or sticker" aria-label="Search copy stickers" autocomplete="off">
+        <label class="usort">Label <select id="stkSize" aria-label="Label size"></select></label>
+        <button type="button" class="btn" id="stkTest">Test sticker</button>
+        <button type="button" class="btn primary" id="stkAll" disabled>Print all not printed</button>
+      </div>
+    </div>
+    <p class="how" id="stkPrinter">Checking for the sticker printer on this computer…</p>
+    <div class="tbl" id="stkTbl"><p class="empty">Loading…</p></div>
+    <p class="how">A used copy gets a sticker when it's added at a scanning station while another copy of the same ISBN is already in stock. The scanning station prints it right away; anything that didn't print shows here as <b>Not printed</b>. Copies that were already in boxes and totes before stickers started have none and keep selling by ISBN. In a show, scanning the sticker sells that exact copy; scanning the book's ISBN sells a copy without a sticker first.</p>
+  </section>
+
   <section class="panel" data-pane="costs" hidden>
     <div class="ph"><div><h2>Missing costs</h2><span class="sub" id="costSub"></span></div>
       <div class="row"><input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off">
@@ -265,6 +288,7 @@ tr:last-child td { border-bottom: 0; }
 
 <div class="drawer" id="drawer" hidden><div class="card" id="drawerCard" role="dialog" aria-modal="true" aria-label="Title detail"></div></div>
 
+<script src="sticker-render.js"></script>
 <script>
 (() => {
   "use strict";
@@ -343,6 +367,7 @@ tr:last-child td { border-bottom: 0; }
     document.querySelectorAll("#tabs [data-t]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === S.tab)));
     document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== S.tab);
     if (S.tab === "used") usedView();
+    if (S.tab === "stickers") stkView();
     if (S.tab === "hand") renderHand(); else if (S.tab === "route") renderRoute(); else if (S.tab === "review") renderReview(); else if (S.tab === "costs") renderCosts(); else if (S.tab === "count") countView(); else if (S.tab === "adjust") adjView();
   }
   function renderHand() {
@@ -833,6 +858,114 @@ tr:last-child td { border-bottom: 0; }
   $("uq").addEventListener("input", e => { US.q = e.target.value; US.shown = 100; usedDraw(); });
   $("usort").onchange = e => { US.sort = e.target.value; US.shown = 100; usedDraw(); };
   $("usedMore").addEventListener("click", e => { if (e.target.id === "usedMoreBtn") { US.shown += 100; usedDraw(); } });
+
+  // ---------- copy stickers ----------
+  let K = null, kLoading = false, kHelper = null;
+  const KS = { q: "", size: (() => { try { return localStorage.getItem("reliant.stickerSize") || "2.25x1.25"; } catch { return "2.25x1.25"; } })() };
+  const HELPER = "http://127.0.0.1:17861";
+  $("stkSize").innerHTML = RelSticker.SIZES.map(z => `<option value="${z.id}">${z.label}</option>`).join("");
+  $("stkSize").value = RelSticker.sizeOf(KS.size).id;
+  $("stkSize").onchange = e => { KS.size = e.target.value; try { localStorage.setItem("reliant.stickerSize", KS.size); } catch {} };
+  const shortDate = t => t ? new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+  function stkView() { if (!K) stkLoad(); else stkDraw(); helperCheck(); setTimeout(() => $("stkScan").focus(), 0); }
+  async function stkLoad() {
+    const c = sb(); if (!c || kLoading) return;
+    kLoading = true;
+    const { data, error } = await c.rpc("sticker_list");
+    kLoading = false;
+    if (error) { $("stkTbl").innerHTML = `<p class="empty">Couldn’t load the stickers: ${esc(error.message)}</p>`; return; }
+    K = data || []; stkDraw();
+  }
+  async function helperCheck() {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 1500);
+      const r = await fetch(HELPER + "/status", { signal: ctl.signal }); clearTimeout(t);
+      const j = await r.json();
+      kHelper = j && j.ok && j.labelPrinter ? j : null;
+    } catch { kHelper = null; }
+    $("stkPrinter").innerHTML = kHelper
+      ? `Stickers print straight to <b>${esc(kHelper.labelPrinter)}</b> on this computer (no print window).`
+      : `No sticker printer helper on this computer, so stickers open the print window. Pick the Zebra there, with paper size ${esc(RelSticker.sizeOf(KS.size).label)}. (A scanning station with the Reliant Chit Printer 1.3 installed prints with no window.)`;
+  }
+  function stkDraw() {
+    if (!K) return;
+    const words = KS.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = K.filter(x => !words.length || words.every(w => [x.title, x.author, x.isbn, x.sticker, x.box, x.load].join(" ").toLowerCase().includes(w)));
+    const notPrinted = K.filter(x => !x.printed).length;
+    $("nStk").textContent = notPrinted ? int(notPrinted) : "";
+    $("stkSub").textContent = `${int(K.length)} stickered cop${K.length === 1 ? "y" : "ies"} in stock · ${int(notPrinted)} not printed`;
+    $("stkAll").disabled = !notPrinted;
+    $("stkAll").textContent = notPrinted ? `Print ${int(notPrinted)} not printed` : "All printed";
+    $("stkTbl").innerHTML = list.length ? `<table><thead><tr><th class="plain">Title</th><th class="plain">Sticker</th><th class="plain num hide-sm">Copies in stock</th><th class="plain hide-sm">Added</th><th class="plain">Printed</th><th class="plain"></th></tr></thead><tbody>${
+      list.slice(0, 300).map(x => `<tr><td><div class="t">${esc(x.title || "Title not recorded")}</div><div class="a">${esc([x.author, x.isbn, x.box, x.load].filter(Boolean).join(" · "))}</div></td>
+        <td><b style="font-family:var(--f-mono)">${esc(x.sticker)}</b></td>
+        <td class="num hide-sm">${int(x.copies)}</td><td class="hide-sm">${esc(shortDate(x.added))}</td>
+        <td>${x.printed ? esc(shortDate(x.printed)) + (x.prints > 1 ? ` <span class="a">(${int(x.prints)}×)</span>` : "") : `<span class="pill">Not printed</span>`}</td>
+        <td><button type="button" class="btn" data-print="${x.id}">${x.printed ? "Reprint" : "Print"}</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="empty">${words.length ? "No stickers match." : "No stickered copies in stock yet. Stickers start with the next copy of a title that's already in stock."}</p>`;
+  }
+  async function printStickers(items, mark) {
+    const size = RelSticker.sizeOf(KS.size);
+    if (!items.length) return;
+    await helperCheck();
+    if (kHelper) {
+      let ok = 0, err = "";
+      for (const x of items) {
+        try {
+          const png = await RelSticker.png(x, size);
+          const r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ png, width: size.w, height: size.h, kind: "label" }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.ok) ok++; else { err = j.error || "the printer helper said no"; break; }
+        } catch (e) { err = "the printer helper didn't answer"; break; }
+      }
+      if (mark && ok) await markPrinted(items.slice(0, ok).map(x => x.id));
+      $("stkPrinter").innerHTML = err ? `<span class="pill bad">Printed ${int(ok)} of ${int(items.length)}: ${esc(err)}</span>` : `Printed ${int(ok)} sticker${ok === 1 ? "" : "s"} on <b>${esc(kHelper.labelPrinter)}</b>.`;
+      return;
+    }
+    // no helper: one label per page in the print window
+    const imgs = [];
+    for (const x of items) { const c = document.createElement("canvas"); RelSticker.draw(c, x, size); imgs.push(c.toDataURL("image/png")); }
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    d.open();
+    d.write(`<!doctype html><title>Copy stickers</title><style>@page{size:${size.w}in ${size.h}in;margin:0}html,body{margin:0;padding:0}img{display:block;width:${size.w}in;height:${size.h}in;page-break-after:always;image-rendering:pixelated}img:last-child{page-break-after:auto}</style>${imgs.map(u => `<img src="${u}">`).join("")}`);
+    d.close();
+    await new Promise(r => setTimeout(r, 300));
+    fr.contentWindow.focus(); fr.contentWindow.print();
+    setTimeout(() => fr.remove(), 60000);
+    if (mark && confirm(`Did ${items.length === 1 ? "the sticker" : `all ${items.length} stickers`} print?`)) await markPrinted(items.map(x => x.id));
+  }
+  async function markPrinted(ids) {
+    const c = sb(); if (!c || !ids.length) return;
+    await c.rpc("sticker_printed", { p_ids: ids });
+    K = null; stkLoad();
+  }
+  $("stkQ").addEventListener("input", e => { KS.q = e.target.value; stkDraw(); });
+  $("stkTbl").addEventListener("click", e => { const b = e.target.closest("[data-print]"); if (!b || !K) return; const x = K.find(y => String(y.id) === b.dataset.print); if (x) printStickers([x], true); });
+  $("stkAll").onclick = () => { if (K) printStickers(K.filter(x => !x.printed), true); };
+  $("stkTest").onclick = () => printStickers([{ id: 0, sticker: "U00000", isbn: "9780000000000", title: "Test sticker · Reliant" }], false);
+  $("stkFound").addEventListener("click", e => { const b = e.target.closest("[data-reprint]"); if (b && K) { const x = K.find(y => y.sticker === b.dataset.reprint); if (x) printStickers([x], true); } });
+  $("stkScan").addEventListener("keydown", async e => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const v = e.target.value.trim(); e.target.value = ""; if (!v) return;
+    const c = sb(); if (!c) return;
+    $("stkFound").innerHTML = `<p class="how">Looking up ${esc(v)}…</p>`;
+    const { data: r, error } = await c.rpc("used_copy_lookup", { p_code: v });
+    if (error) { $("stkFound").innerHTML = `<p class="empty">${esc(error.message)}</p>`; return; }
+    if (!r || (!r.title && !r.copy)) { $("stkFound").innerHTML = `<p class="empty">Nothing on file for “${esc(v)}”.</p>`; return; }
+    const cp = r.copy;
+    const facts = [r.author, r.binding, r.year, r.publisher, r.genre, r.goodreads ? `Goodreads ${r.goodreads}` : ""].filter(Boolean);
+    $("stkFound").innerHTML = `<div class="kpi" style="text-align:left;max-width:none">
+      <span class="k">${cp ? `Sticker ${esc(cp.sticker)}` : "ISBN"} · ${esc(r.isbn || v)}</span>
+      <span class="v" style="font-size:22px">${esc(r.title || "Title not recorded")}</span>
+      <span class="d">${esc(facts.join(" · "))}</span>
+      ${cp ? `<span class="d">This copy: <b>${esc(cp.status)}</b>${cp.tag ? ` · <span class="pill">${esc(cp.tag)}</span>` : ""}${cp.box ? ` · box ${esc(cp.box)}` : ""}${cp.load ? ` · ${esc(cp.load)}` : ""} · added ${esc(shortDate(cp.added))}
+        ${cp.status === "in stock" ? ` <button type="button" class="btn" data-reprint="${esc(cp.sticker)}">Reprint sticker</button>` : ""}</span>` : ""}
+      <span class="d">${int(r.in_stock)} cop${r.in_stock === 1 ? "y" : "ies"} of this title in stock${r.stickered ? ` (${int(r.stickered)} with a sticker)` : ""}</span></div>`;
+  });
 
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.tab = b.dataset.t; render(); });
   $("kpis").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go;

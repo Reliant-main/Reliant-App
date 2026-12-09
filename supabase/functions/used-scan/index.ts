@@ -135,8 +135,8 @@ Deno.serve(async (req) => {
     if (!isbn) return json({ error: "Not a valid ISBN — not saved." }, 400);
     const ref = clip(b.ref, 80);
     if (ref) {
-      const { data: had } = await db.from("used_copies").select("id, containers(label)").eq("client_ref", ref).maybeSingle();
-      if (had) return json({ ok: true, id: had.id, isbn, repeat: true, tote: had.containers ? { ok: true, label: (had.containers as any).label } : null, ...(await counts(st.id, s.id)) });
+      const { data: had } = await db.from("used_copies").select("id, sticker_code, containers(label)").eq("client_ref", ref).maybeSingle();
+      if (had) return json({ ok: true, id: had.id, isbn, repeat: true, sticker: had.sticker_code ?? null, tote: had.containers ? { ok: true, label: (had.containers as any).label } : null, ...(await counts(st.id, s.id)) });
     }
     const cm = b.cm && typeof b.cm === "object" ? b.cm : null;
     const num = (v: unknown) => (v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v));
@@ -179,12 +179,14 @@ Deno.serve(async (req) => {
       station_route: cm && ROUTES.has(String(cm.route_key)) ? cm.route_key : null,
       station_box: cm && /^[a-z_]{2,40}$/.test(String(cm.box || "")) ? String(cm.box) : null,
       cm_result: cm ? clip(cm.result, 60) : null, cm_profit_merchant: cm ? num(cm.profit_mf) : null, cm_profit_fba: cm ? num(cm.profit_fba) : null,
-    }).select("id").single();
+    }).select("id, sticker_code").single();
     if (error) return json({ error: "Couldn't save: " + error.message }, 500);
     if (scanId) await db.from("used_scans").update({ used_copy_id: data.id }).eq("id", scanId);
     const { data: tote } = await db.rpc("assign_used_copy_tote", { p_copy: data.id });
     const { count: same } = await db.from("used_copies").select("id", { count: "exact", head: true }).eq("session_id", s.id).eq("scan_code", isbn);
-    return json({ ok: true, id: data.id, isbn, title: book?.title ?? null, copies_this_shift: same ?? 1, tote: tote ?? null, ...(await counts(st.id, s.id)) });
+    // a copy sticker (U…) is made when another copy of this ISBN is already in stock; the station prints it
+    return json({ ok: true, id: data.id, isbn, title: book?.title ?? (cm ? clip(cm.title, 200) : null), sticker: data.sticker_code ?? null,
+      copies_this_shift: same ?? 1, tote: tote ?? null, ...(await counts(st.id, s.id)) });
   }
 
   if (b?.type === "undo" && b.pool === "accept") {
@@ -211,6 +213,15 @@ Deno.serve(async (req) => {
     const { error } = await db.from("used_copies").delete().eq("id", cp.id);
     if (error) return json({ error: "Couldn't undo: " + error.message }, 500);
     return json({ ok: true, ...(await counts(st.id, s.id)) });
+  }
+
+  if (b?.type === "sticker_printed") {
+    // the station printed a copy sticker: note it so the App's Copy stickers page doesn't list it as not printed
+    const { data: cp } = await db.from("used_copies").select("id, session_id, sticker_code, sticker_prints").eq("id", Number(b.id)).maybeSingle();
+    const s = cp && await ownSession(st.id, cp.session_id);
+    if (!cp || !s || !cp.sticker_code) return json({ ok: true });
+    await db.from("used_copies").update({ sticker_printed_at: new Date().toISOString(), sticker_prints: (cp.sticker_prints ?? 0) + 1 }).eq("id", cp.id);
+    return json({ ok: true });
   }
 
   if (b?.type === "notadded") {

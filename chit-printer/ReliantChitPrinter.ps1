@@ -1,6 +1,6 @@
 # Reliant Chit Printer (Windows)
-# Runs quietly in the background and prints Ticket System chits straight to the chit printer,
-# with no print window. It only listens on this computer (127.0.0.1) and only accepts chits
+# Runs quietly in the background and prints Ticket System chits straight to the chit printer, and
+# used-book copy stickers straight to the label printer (Zebra), with no print window. It only listens on this computer (127.0.0.1) and only accepts chits
 # from the Reliant Ticket System page and the Reliant Page Reader extension on this computer.
 #
 #   Install (and start):  double-click "Install Reliant Chit Printer.bat"
@@ -11,7 +11,7 @@
 
 param([switch]$Install, [switch]$Uninstall)
 
-$Version = '1.2.0'
+$Version = '1.3.0'
 $Port = 17861
 $AllowedOrigins = @('https://reliant-main.github.io')
 $AppDir = Join-Path $env:LOCALAPPDATA 'ReliantChitPrinter'
@@ -34,12 +34,24 @@ function Write-Log([string]$m) {
 
 function Get-Printers { @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters) }
 
+function Get-Settings {
+  if (Test-Path $SettingsPath) { try { return (Get-Content $SettingsPath -Raw | ConvertFrom-Json) } catch {} }
+  return $null
+}
+
 function Get-ChitPrinter {
-  if (Test-Path $SettingsPath) {
-    try { $c = Get-Content $SettingsPath -Raw | ConvertFrom-Json; if ($c.printer) { return [string]$c.printer } } catch {}
-  }
+  $c = Get-Settings
+  if ($c -and $c.printer) { return [string]$c.printer }
   foreach ($n in Get-Printers) { if ($n -match 'TSP|Star') { return $n } }
   return (New-Object System.Drawing.Printing.PrinterSettings).PrinterName
+}
+
+# The label printer for copy stickers (the Zebra). Empty when this computer has none.
+function Get-LabelPrinter {
+  $c = Get-Settings
+  if ($c -and $c.labelPrinter) { return [string]$c.labelPrinter }
+  foreach ($n in Get-Printers) { if ($n -match 'Zebra|ZDesigner|ZP ?450|ZP450') { return $n } }
+  return ''
 }
 
 function Stop-OtherCopies {
@@ -77,13 +89,28 @@ if ($Install) {
   Write-Host ''
   if ($pick) {
     Write-Host "Chits will print on: $pick" -ForegroundColor Green
-    $ans = Read-Host 'Press Enter to keep it, or type the number of a different printer'
+    $ans = Read-Host 'Press Enter to keep it, type the number of a different printer, or 0 if this computer prints no chits'
   } else {
-    $ans = Read-Host 'Type the number of the chit printer (the Star TSP700II)'
+    $ans = Read-Host 'Type the number of the chit printer (the Star TSP700II), or press Enter if this computer prints no chits'
   }
   if ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $printers.Count) { $pick = $printers[[int]$ans - 1] }
-  if (-not $pick) { Write-Host 'No printer picked. Run the installer again.' -ForegroundColor Red; Read-Host 'Press Enter to close'; exit }
-  @{ printer = $pick } | ConvertTo-Json | Set-Content -Path $SettingsPath -Encoding UTF8
+  if ($ans -eq '0') { $pick = $null }
+
+  # Pick the label printer (copy stickers)
+  $label = $null
+  foreach ($n in $printers) { if ($n -match 'Zebra|ZDesigner|ZP ?450') { $label = $n; break } }
+  Write-Host ''
+  if ($label) {
+    Write-Host "Copy stickers will print on: $label" -ForegroundColor Green
+    $ans = Read-Host 'Press Enter to keep it, type the number of a different printer, or 0 if this computer prints no stickers'
+  } else {
+    $ans = Read-Host 'Type the number of the label printer (the Zebra) for copy stickers, or press Enter if this computer prints no stickers'
+  }
+  if ($ans -match '^\d+$' -and [int]$ans -ge 1 -and [int]$ans -le $printers.Count) { $label = $printers[[int]$ans - 1] }
+  if ($ans -eq '0') { $label = $null }
+
+  if (-not $pick -and -not $label) { Write-Host 'No printer picked. Run the installer again.' -ForegroundColor Red; Read-Host 'Press Enter to close'; exit }
+  @{ printer = $(if ($pick) { $pick } else { '' }); labelPrinter = $(if ($label) { $label } else { '' }) } | ConvertTo-Json | Set-Content -Path $SettingsPath -Encoding UTF8
 
   # Start with Windows (hidden)
   $target = Join-Path $AppDir $ScriptName
@@ -104,7 +131,8 @@ if ($Install) {
   Write-Host ''
   if ($ok) {
     Write-Host 'Done. Reliant Chit Printer is running and will start by itself when Windows starts.' -ForegroundColor Green
-    Write-Host 'Next: reload the Ticket System page, tick "This computer prints chits", then click Reprint last chit.'
+    if ($pick) { Write-Host 'Chits: reload the Ticket System page, tick "This computer prints chits", then click Reprint last chit.' }
+    if ($label) { Write-Host 'Copy stickers: open Inventory > Used books > Copy stickers in the App and print a test sticker.' }
   } else {
     Write-Host "Installed, but it didn't answer yet. Restart the computer, then check http://127.0.0.1:$Port" -ForegroundColor Yellow
   }
@@ -114,14 +142,14 @@ if ($Install) {
 }
 
 # ------------------------------------------------------------------ printing
-function Send-ChitToPrinter([byte[]]$png, [double]$wIn, [double]$hIn, [string]$printer) {
+function Send-ChitToPrinter([byte[]]$png, [double]$wIn, [double]$hIn, [string]$printer, [string]$docName = 'Reliant chit') {
   $ms = New-Object System.IO.MemoryStream(, $png)
   $img = [System.Drawing.Image]::FromStream($ms)
   $doc = New-Object System.Drawing.Printing.PrintDocument
   try {
     $doc.PrinterSettings.PrinterName = $printer
     if (-not $doc.PrinterSettings.IsValid) { throw "Printer '$printer' isn't on this computer" }
-    $doc.DocumentName = 'Reliant chit'
+    $doc.DocumentName = $docName
     $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
     $w = [int][math]::Round($wIn * 100); $h = [int][math]::Round($hIn * 100)
 
@@ -283,12 +311,14 @@ function Handle-Request($req) {
   }
   if ($req.Method -eq 'GET' -and $path -eq '/') {
     $p = [System.Net.WebUtility]::HtmlEncode((Get-ChitPrinter))
-    Send-Response $st 200 'text/html; charset=utf-8' "<!doctype html><meta charset=utf-8><title>Reliant Chit Printer</title><body style='font:16px Segoe UI,Arial;padding:24px'><h2>Reliant Chit Printer is running</h2><p>Version $Version. Chits print on <b>$p</b>.</p></body>" $replyTo
+    $lp = Get-LabelPrinter
+    $lpTxt = if ($lp) { "Copy stickers print on <b>$([System.Net.WebUtility]::HtmlEncode($lp))</b>." } else { 'No label printer is set for copy stickers.' }
+    Send-Response $st 200 'text/html; charset=utf-8' "<!doctype html><meta charset=utf-8><title>Reliant Chit Printer</title><body style='font:16px Segoe UI,Arial;padding:24px'><h2>Reliant Chit Printer is running</h2><p>Version $Version. Chits print on <b>$p</b>. $lpTxt</p></body>" $replyTo
     return
   }
   if ($origin -and -not $okOrigin) { Send-Response $st 403 'text/plain' 'Not allowed' $null; return }
   if ($req.Method -eq 'GET' -and $path -eq '/status') {
-    $j = @{ ok = $true; app = 'reliant-chit-printer'; version = $Version; printer = (Get-ChitPrinter); updating = $script:pendingUpdate } | ConvertTo-Json -Compress
+    $j = @{ ok = $true; app = 'reliant-chit-printer'; version = $Version; printer = (Get-ChitPrinter); labelPrinter = (Get-LabelPrinter); updating = $script:pendingUpdate } | ConvertTo-Json -Compress
     Send-Response $st 200 'application/json' $j $replyTo
     return
   }
@@ -298,9 +328,13 @@ function Handle-Request($req) {
     try {
       $j = $req.Body | ConvertFrom-Json
       $png = [Convert]::FromBase64String([string]$j.png)
-      $printer = Get-ChitPrinter
+      $isLabel = [string]$j.kind -eq 'label'
+      if ($isLabel) {
+        $printer = Get-LabelPrinter
+        if (-not $printer) { throw 'No label printer is set on this computer. Run the installer again and pick the Zebra.' }
+      } else { $printer = Get-ChitPrinter }
       $script:lastPrint = [datetime]::Now
-      Send-ChitToPrinter $png ([double]$j.width) ([double]$j.height) $printer
+      Send-ChitToPrinter $png ([double]$j.width) ([double]$j.height) $printer $(if ($isLabel) { 'Reliant copy sticker' } else { 'Reliant chit' })
       $script:lastPrint = [datetime]::Now
       Send-Response $st 200 'application/json' (@{ ok = $true; printer = $printer } | ConvertTo-Json -Compress) $replyTo
     } catch {

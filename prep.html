@@ -185,7 +185,9 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const digits = s => String(s || "").toUpperCase().replace(/[^0-9X]/g, "");
-  let db = null, lists = [], openId = null, books = new Map(), lastAdded = -1;
+  let db = null, lists = [], openId = null, books = new Map(), lastAdded = -1, stickers = {};
+  // a copy sticker (U + number) is one exact used copy; it stays in the list as the sticker so the show sells that copy
+  const isSticker = v => /^U\d+$/i.test(String(v || "").trim());
 
   // ISBN-10 → ISBN-13, so either barcode finds the book
   function isbn13(d) {
@@ -195,7 +197,7 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     for (let i = 0; i < 12; i++) s += (+core[i]) * (i % 2 ? 3 : 1);
     return core + ((10 - (s % 10)) % 10);
   }
-  const bookOf = isbn => books.get(isbn13(digits(isbn)));
+  const bookOf = isbn => isSticker(isbn) ? books.get(stickers[String(isbn).trim().toUpperCase()] || "") : books.get(isbn13(digits(isbn)));
 
   const cur = () => lists.find(l => l.id === openId);
   // A list is rows: isbns[k] is a book, or a divider ("— Set —") that starts the next set;
@@ -208,7 +210,7 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
   const setCount = l => { const { a } = rowsOf(l); let n = 0, open = false; a.forEach(x => { if (isDiv(x)) open = false; else if (!open) { open = true; n++; } }); return n; };
   const lastBook = a => { for (let k = a.length - 1; k >= 0; k--) if (!isDiv(a[k])) return k; return -1; };
   let armed2nd = false;
-  const label = x => { const b = bookOf(x); return b ? b.title : "ISBN " + x; };
+  const label = x => { const b = bookOf(x); return isSticker(x) ? (b ? b.title : "Copy") + " · " + String(x).toUpperCase() : b ? b.title : "ISBN " + x; };
   function drawLists() {
     const box = $("lists");
     if (!lists.length) { box.innerHTML = `<p class="sub">No lists yet. Type a show name above and press New list.</p>`; return; }
@@ -248,7 +250,7 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
       row++;
       const b = bookOf(x), prevIsBook = i > 0 && !isDiv(a[i - 1]);
       html += `<li data-i="${i}" class="${b ? "" : "miss"} ${i === lastAdded ? "new" : ""}"><span class="k">${row}</span>
-        <span><span class="t">${esc(label(x))}</span><br><span class="a">${esc(b ? [b.author, x].filter(Boolean).join(" · ") : "Not in the book list yet")}</span>
+        <span><span class="t">${esc(label(x))}</span><br><span class="a">${esc(b ? [b.author, isSticker(x) ? b.isbn : x].filter(Boolean).join(" · ") : "Not in the book list yet")}</span>
         ${p[i] ? `<span class="t2"><b class="lotchip">2nd</b><span>${esc(label(p[i]))}${bookOf(p[i]) ? "" : " · not in the book list yet"}</span></span>` : ""}</span>
         <span class="acts">${up}${i > 0 && !isDiv(a[i - 1]) ? `<button class="btn wide" type="button" data-a="split" title="Start a new set from this book">✂ Split here</button>` : ""}${p[i] ? `<button class="btn wide" type="button" data-a="unpair">Unpair</button>` : prevIsBook && !p[i - 1] ? `<button class="btn wide" type="button" data-a="pair" title="Sell this book together with the one above">Pair with above</button>` : ""}<button class="btn warn" type="button" data-a="rm" aria-label="Remove">✕</button></span></li>`;
     });
@@ -293,9 +295,10 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
 
   function addIsbn(raw) {
     const l = cur(); if (!l) return;
-    const d = digits(raw);
-    if (d.length < 10) { setMsg("msg", `"${raw}" isn't an ISBN. Scan the barcode, or type all 10 or 13 digits.`, "bad"); return; }
-    const isbn = d.length === 10 ? isbn13(d) : d;
+    const d = digits(raw), stk = isSticker(raw) ? String(raw).trim().toUpperCase() : "";
+    if (stk && !stickers[stk]) loadStickers();
+    if (!stk && d.length < 10) { setMsg("msg", `"${raw}" isn't an ISBN. Scan the barcode, or type all 10 or 13 digits.`, "bad"); return; }
+    const isbn = stk || (d.length === 10 ? isbn13(d) : d);
     const { a, p } = rowsOf(l), b = bookOf(isbn);
     const again = a.includes(isbn) || p.includes(isbn);
     if (armed2nd) {
@@ -410,6 +413,9 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     tick();
   };
 
+  async function loadStickers() {
+    try { const { data, error } = await window.RELIANT.sb.rpc("spot_stickers"); if (!error && data) { stickers = data; if (openId) drawList(); } } catch {}
+  }
   // ---- start ----
   (async () => {
     db = await window.claude.use("db");
@@ -420,6 +426,7 @@ h1 { font: 700 24px/1.2 var(--f-ui); letter-spacing: -.01em; }
     }, () => setMsg("listsMsg", "Couldn't load the lists. Reload the page.", "bad"));
     const { data } = await window.RELIANT.sb.rpc("show_book_list");
     (data || []).forEach(b => books.set(isbn13(digits(b.isbn)), b));
+    await loadStickers();
     if (openId) drawList();
   })();
 })();

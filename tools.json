@@ -4,19 +4,21 @@
     {
       "id": "chit-printer",
       "name": "Reliant Chit Printer (Windows)",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "kind": "windows",
       "file": "chit-printer/reliant-chit-printer.zip",
-      "where": "The Windows computer connected to the chit printer (Star TSP700II).",
-      "what": "Prints Ticket System chits straight to the chit printer, with no print window.",
+      "where": "The Windows computer connected to the chit printer (Star TSP700II), and each scanning station with a Zebra label printer (for copy stickers).",
+      "what": "Prints Ticket System chits straight to the chit printer, and used-book copy stickers straight to the Zebra label printer, with no print window.",
       "updates": "Updates itself. It checks for a new version when the computer starts and every 6 hours, and only swaps it in after no chit has printed for 1 hour.",
       "steps": [
         "Download it and open the zip.",
         "Double-click Install Reliant Chit Printer. If Windows warns about an unknown program, choose More info, then Run anyway.",
-        "Press Enter to keep the printer it finds, or type the number of the chit printer.",
-        "In the Ticket System, tick This computer prints chits. The note “no print window” appears within 30 seconds."
+        "Chit printer: press Enter to keep the printer it finds, type the number of the chit printer, or (at a scanning station) press Enter / type 0 for none.",
+        "Label printer: press Enter to keep the Zebra it finds, or type its number. Type 0 if this computer prints no stickers.",
+        "Show computer: in the Ticket System, tick This computer prints chits. Scanning station: in the App, open Inventory › Used books › Copy stickers and print a test sticker."
       ],
       "changes": [
+        "1.3.0 (Dec 9): also prints used-book copy stickers on a Zebra label printer (scanning stations), with no print window. A computer can have a chit printer, a label printer, or both.",
         "1.2.0 (Dec 7): also takes chits from the Reliant Page Reader on this computer, so a show computer prints its own sale chits the moment each sale comes in.",
         "1.1.0 (Nov 25): updates itself from the App.",
         "1.0.0 (Nov 21): first version."
@@ -80,13 +82,14 @@
     {
       "id": "scan-helper",
       "name": "Reliant Scan Helper",
-      "version": "0.6.7",
+      "version": "0.7.0",
       "kind": "chrome",
       "file": "scan-helper/reliant-scan-helper.zip",
       "where": "The CashMonkey scanning computers (Scanning station 1 and 2) in Chrome.",
       "what": "Reads each CashMonkey scan, shows the colored station banner, and adds stream and accept books to inventory.",
       "updates": "Its banner rules come from the App every 20 minutes, so most changes need no download. Chrome can't update the helper itself yet; its menu says “Update available” when there's a newer one, then follow the update steps.",
       "changes": [
+        "0.7.0 (Dec 9): copy stickers. When a book is added while another copy of the same ISBN is already in stock, it prints a copy sticker (U…) on this computer's Zebra and shows STICKER on the panel. Needs the Reliant Chit Printer 1.3 installed on this computer with the Zebra picked as the label printer.",
         "0.6.7 (Dec 2): kids books go to BOARD BOOKS (board-book binding), PICTURE BOOKS or CHAPTER BOOKS; teen books go by genre.",
         "0.6.6 (Nov 25): shows its version and “Update available” in its menu.",
         "0.6.5: the version in use on Nov 25.",

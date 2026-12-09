@@ -223,8 +223,10 @@
   const csvCell = v => { const s = v == null ? "" : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   async function bookCsv() {
     await ready;
-    const { data, error } = await sb.rpc("show_book_list");
+    const [{ data, error }, stk] = await Promise.all([sb.rpc("show_book_list"), sb.rpc("spot_stickers")]);
     if (error) throw { code: "tool_error", message: error.message };
+    // copy stickers (U…) in stock -> their ISBN, so a scanned sticker finds its book and sells that exact copy
+    if (!stk.error && stk.data && typeof stk.data === "object") window.RELIANT.stickers = stk.data;
     const head = ["Title", "Author", "Genres", "Tropes", "Goodreads", "Spice", "ISBN", "Synopsis", "Series", "Pronunciation"];
     const lines = [head.join(",")];
     for (const b of data) lines.push([b.title, b.author, b.genres, b.tropes, b.goodreads, b.spice, b.isbn, b.description, b.series, b.pron].map(csvCell).join(","));

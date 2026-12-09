@@ -1439,6 +1439,7 @@ body.mode-display #btnHome2 { display: none !important; }
     });
   }
   function search(q) {
+    const stk = stickerOf(q); if (stk && stk.isbn) q = stk.isbn;   // a copy sticker searches by its book's ISBN
     const nq = norm(q), dq = digits(q), cq = nq.replace(/ /g, "");
     if (!nq) return books.map((b, i) => i).slice(0, 8);
     const words = nq.split(" ");
@@ -1694,17 +1695,17 @@ body.mode-display #btnHome2 { display: none !important; }
   const START = "__start";
   function rebuildKeys() { byKey = new Map(); books.forEach((b, i) => { const k = keyOf(b); if (!byKey.has(k)) byKey.set(k, i); }); }
   const idxOf = id => id == null || id === START ? -1 : playlist.findIndex(e => e.id === id);
-  const entryTitle = e => { const i = byKey.get(e.key); return i == null ? "ISBN " + e.key + " (not in sheet)" : splitTitle(books[i].title).main; };
+  const entryTitle = e => { const i = byKey.get(e.key); return (i == null ? "ISBN " + e.key + " (not in sheet)" : splitTitle(books[i].title).main) + (e.copy ? " · " + e.copy : ""); };
   let plSavedHook = null;   // set by the sales panel: tells the database which books a real show is holding
   function savePL() {
     if (plSavedHook) plSavedHook();
-    store.set("spotlight.playlist", JSON.stringify({ list: playlist.map(e => e.g != null || e.lot ? [e.id, e.key, e.g ?? null, e.lot || null] : [e.id, e.key]), cur: curId, det: detourFrom, ret: returnId, shown: [...shownIds], next: nextEid, nextSet, nextLotTag }));
+    store.set("spotlight.playlist", JSON.stringify({ list: playlist.map(e => e.copy ? [e.id, e.key, e.g ?? null, e.lot || null, e.copy] : e.g != null || e.lot ? [e.id, e.key, e.g ?? null, e.lot || null] : [e.id, e.key]), cur: curId, det: detourFrom, ret: returnId, shown: [...shownIds], next: nextEid, nextSet, nextLotTag }));
   }
   function loadPL() {
     let s = null;
     try { s = JSON.parse(store.get("spotlight.playlist") || "null"); } catch {}
     if (!s || !Array.isArray(s.list)) return;
-    playlist = s.list.map(([id, key, g, lot]) => { const e = { id, key }; if (g != null) e.g = g; if (lot) e.lot = lot; return e; });
+    playlist = s.list.map(([id, key, g, lot, copy]) => { const e = { id, key }; if (g != null) e.g = g; if (lot) e.lot = lot; if (copy) e.copy = copy; return e; });
     nextSet = s.nextSet || (Math.max(0, ...playlist.map(e => typeof e.g === "number" ? e.g : 0)) + 1);
     nextLotTag = s.nextLotTag || (Math.max(0, ...playlist.map(e => e.lot ? parseInt(String(e.lot).slice(1), 10) || 0 : 0)) + 1);
     const ok = id => id === START || playlist.some(e => e.id === id);
@@ -1929,11 +1930,11 @@ body.mode-display #btnHome2 { display: none !important; }
     cleanupLots(); plSel.clear(); plChanged(); toast("Lot undone");
   }
   // a celeb shot or other book added to a set (the end of that set)
-  function addToSet(isbn, g) {
+  function addToSet(isbn, g, copy) {
     const d = digits(isbn || "").toLowerCase();
     const bi = books.findIndex(b => b._ids.some(id => id === d));
     const ne = newEntry(bi >= 0 ? keyOf(books[bi]) : d);
-    ne.g = g;
+    ne.g = g; if (copy) ne.copy = copy;
     const last = playlist.filter(e => e.g === g).pop();
     if (last) playlist.splice(idxOf(last.id) + 1, 0, ne); else playlist.push(ne);
     normSets(); plChanged();
@@ -2121,10 +2122,13 @@ body.mode-display #btnHome2 { display: none !important; }
   // scanning / pasting into the playlist box: every Enter (each scan ends with one) adds what's in the box
   function addIsbnLines(lines) {
     const missed = []; let added = 0;
-    for (const line of lines) {
+    for (const raw of lines) {
+      const stk = stickerOf(raw), line = stk && stk.isbn ? stk.isbn : raw;
+      if (stk && !stk.isbn) { missed.push(raw); continue; }   // a sticker that isn't in stock (sold, or not loaded yet)
       const d = digits(line), c = norm(line).replace(/ /g, "");
       let bi = books.findIndex(b => b._ids.some(id => id === c || (d.length >= 8 && id === d)));
-      if (bi >= 0) { playlist.push(newEntry(keyOf(books[bi]))); added++; }
+      if (stk) { const ne = newEntry(bi >= 0 ? keyOf(books[bi]) : d.toLowerCase()); ne.copy = stk.code; playlist.push(ne); added++; if (bi < 0) missed.push(raw); }
+      else if (bi >= 0) { playlist.push(newEntry(keyOf(books[bi]))); added++; }
       else if (d.length >= 10) { playlist.push(newEntry(d.toLowerCase())); added++; missed.push(line); }
       else missed.push(line);
     }
@@ -3126,7 +3130,20 @@ body.mode-display #btnHome2 { display: none !important; }
     const b = books.find(x => x._ids.some(id => id === d));
     return b ? costOf(b) : "";
   }
+  // A copy sticker (U + copy number) stands for one exact used copy: it finds that copy's book, and the
+  // sale or R carries the sticker so the database takes that copy out of stock.
+  function stickerOf(text) {
+    const t = String(text || "").trim().toUpperCase();
+    if (!/^U\d+$/.test(t)) return null;
+    const m = (window.RELIANT && window.RELIANT.stickers) || {};
+    return { code: t, isbn: m[t] || "" };
+  }
   function lookupIsbn(text) {
+    const stk = stickerOf(text);
+    if (stk) {
+      const it = stk.isbn ? lookupIsbn(stk.isbn) : null;
+      return { ...(it || { isbn: stk.isbn || stk.code, title: "", author: "", gr: "", cost: "", found: false }), copy: stk.code };
+    }
     const d = digits(text), c = norm(text).replace(/ /g, "");
     if (!d && !c) return null;
     const bi = books.findIndex(b => b._ids.some(id => id === c || (d.length >= 8 && id === d)));
@@ -3347,7 +3364,7 @@ body.mode-display #btnHome2 { display: none !important; }
     updateBundleBtn(); $(S.bundle && S.bundle.length && S.bundle[0].eid != null ? "salePrice" : "saleScan").focus();
   };
   function itemNo(it) { const b = bookByIsbn(it.isbn), n = seriesNum(b ? b.title : it.title, b ? b.seriesNo : ""); return n ? `<b class="sno">${esc(n)}</b> ` : ""; }
-  function itemLabel(it) { return it.found ? splitTitle(it.title).main : `ISBN ${it.isbn}${it.used ? "" : " (not in sheet)"}`; }
+  function itemLabel(it) { return (it.found ? splitTitle(it.title).main : `ISBN ${it.isbn}${it.used ? "" : " (not in sheet)"}`) + (it.copy ? ` · ${it.copy}` : ""); }
   // ---- selling straight from the playlist: the book on the TV is the default book for a price ----
   const itemOfBook = b => ({ isbn: b.isbn || digits(b.sku || ""), title: b.title || "", author: b.author || "", gr: b.goodreads || "", cost: costOf(b), found: true });
   // Off: a price only goes to a book that was scanned or typed first (the TV is ignored). Remembered per show category.
@@ -3361,7 +3378,7 @@ body.mode-display #btnHome2 { display: none !important; }
       const i = idxOf(curId); if (i < 0) return null;
       const e = playlist[i], bi = byKey.get(e.key);
       const it = bi != null ? itemOfBook(books[bi]) : lookupIsbn(e.key);
-      return it ? { ...it, eid: e.id, ek: e.key, pos: i + 1 } : null;
+      return it ? { ...it, ...(e.copy ? { copy: e.copy } : {}), eid: e.id, ek: e.key, pos: i + 1 } : null;
     }
     if (!books.length || current == null || current < 0 || !books[current]) return null;
     return itemOfBook(books[current]);
@@ -3435,7 +3452,7 @@ body.mode-display #btnHome2 { display: none !important; }
   $("tbSize").onchange = () => { $("tbSize").value = tbSizeVal(); store.set("spotlight.roundSize", String(tbSizeVal())); };
   function entryItem(e, i) {
     const bi = byKey.get(e.key), it = bi != null ? itemOfBook(books[bi]) : lookupIsbn(e.key);
-    return it ? { ...it, eid: e.id, ek: e.key, pos: i + 1 } : null;
+    return it ? { ...it, ...(e.copy ? { copy: e.copy } : {}), eid: e.id, ek: e.key, pos: i + 1 } : null;
   }
   // A playlist book that has already been on a table, or already has a sale or R logged tonight, is never loaded again.
   // A book marked Unseen is loaded again (even one earlier in the playlist than the last round); Seen books are skipped.
@@ -3726,21 +3743,21 @@ body.mode-display #btnHome2 { display: none !important; }
         const d = digits(it.isbn || "");
         // with sets, only a copy in the set on the table (or the Celeb shots set) is used; books waiting in other sets are never pulled
         const inReach = e => !setsOn() || e.g === "celeb" || (T.curSet != null && e.g === T.curSet);
-        const same = (e, i) => { if (!inReach(e)) return false; const x = entryItem(e, i); return x && d && digits(x.isbn || "") === d; };
+        const same = (e, i) => { if (!inReach(e)) return false; if (it.copy && e.copy && e.copy !== it.copy) return false; const x = entryItem(e, i); return x && d && digits(x.isbn || "") === d; };
         let at = -1;
         for (let i = Math.max(0, nextRoundStart()); i < playlist.length && at < 0; i++) if (!usedOnTable(playlist[i]) && same(playlist[i], i)) at = i;
         for (let i = 0; i < playlist.length && at < 0; i++) if (!usedOnTable(playlist[i]) && same(playlist[i], i)) at = i;
-        if (at >= 0) it = entryItem(playlist[at], at);
+        if (at >= 0) { const copy = it.copy; it = entryItem(playlist[at], at); if (copy) it.copy = copy; }
       }
       if (it.eid == null && setsOn()) {
         const joining = T.sel.size === 1 && !T.multi;
         if (!joining && celebMode() === "bottom") {
-          const at = addToSet(it.isbn, "celeb");
+          const at = addToSet(it.isbn, "celeb", it.copy);
           drawTable(); drawPendingLine();
           toast(`Celeb shot added to the Celeb shots set as #${at + 1}: ${itemLabel(it)}`); return;
         }
         if (T.lots.length && T.curSet != null && playlist.some(e => e.g === T.curSet)) {
-          const at = addToSet(it.isbn, T.curSet), x = at >= 0 ? entryItem(playlist[at], at) : null;
+          const at = addToSet(it.isbn, T.curSet, it.copy), x = at >= 0 ? entryItem(playlist[at], at) : null;
           if (x) { it = x; T.tabled.add(x.eid); }
         }
       }
@@ -3812,10 +3829,11 @@ body.mode-display #btnHome2 { display: none !important; }
     }
     if (S.show) setPending((isUsedShow() && !tvItem() ? (S.show.speed ? "Speed round: scan the book, then type its price, or R if it doesn't sell again." : "Scan the book, then type its price, or R for no sale.") : tvLine()) + tsWaitNote());
   }
-  function recentlyLogged(isbn) {
+  function recentlyLogged(isbn, copy) {
     if (!isbn) return false;
     const now = Date.now();
-    return S.sales.some(s => !s.rejected && now - s.loggedAt < 10000 && (s.items || []).some(i => i.isbn === isbn));
+    // a different stickered copy of the same title is a different book, not a double scan
+    return S.sales.some(s => !s.rejected && now - s.loggedAt < 10000 && (s.items || []).some(i => i.isbn === isbn && (!copy || !i.copy || i.copy === copy)));
   }
   function acceptItem(it) {
     if (TSX.cur && !S.bundle && saleMode !== "table" && S.show && (S.pending || (scanStartedAt && scanStartedAt < (TSX.cur.readyAt || 0) + TS_GRACE))) {
@@ -3855,7 +3873,7 @@ body.mode-display #btnHome2 { display: none !important; }
     if (!val.trim()) { if (S.bundle && S.bundle.length >= 2) $("salePrice").focus(); return; }
     const it = isUsedShow() ? usedItem(val) : (lookupIsbn(val) || findTyped(val));
     if (!it) { setPending(`<span class="warn">"${esc(val)}" didn't match an ISBN or a title in the loaded list. Scan the barcode, or type more of the title.</span>`); return; }
-    if (recentlyLogged(it.isbn) || (S.pending && S.pending[0].isbn === it.isbn && !S.bundle)) { S.dup = it; drawPendingLine(); return; }
+    if (recentlyLogged(it.isbn, it.copy) || (S.pending && S.pending[0].isbn === it.isbn && (!it.copy || !S.pending[0].copy || S.pending[0].copy === it.copy) && !S.bundle)) { S.dup = it; drawPendingLine(); return; }
     acceptItem(it);
   });
   $("salePrice").addEventListener("keydown", e => {

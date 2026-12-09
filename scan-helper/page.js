@@ -304,6 +304,7 @@
     .put { display: flex; align-items: baseline; gap: 10px; padding: 10px; border: 2px solid #d2a54a; border-radius: 8px; }
     .put span { font: 700 11px system-ui; letter-spacing: .08em; color: #b9b29f; } .put b { font: 800 26px system-ui; color: #d2a54a; flex: 1; }
     .put small { font: 600 12px system-ui; color: #b9b29f; }
+    .put.bad { border-color: #ef6b6b; } .put.bad b { color: #ef6b6b; }
     .mini { display: flex; gap: 6px; align-items: center; padding: 6px; }
     .mini .fe { padding: 8px; font-size: 14px; flex: 1; }
   `;
@@ -393,6 +394,8 @@
     : c.page === "confirmed" ? `<span class="ok">✓ matches the CashMonkey screen</span>`
     : c.page === "checking" ? `<span class="dim">… looking for it on the CashMonkey screen</span>`
     : `<span class="warn">⚠ not seen on the CashMonkey screen — check before sending</span>`;
+  // a second copy of a title in stock gets a copy sticker (printed on the Zebra by the background)
+  const stickerHtml = (c) => `<div class="put${c.stk === "failed" ? " bad" : ""}"><span>STICKER</span><b>${esc(c.sticker)}</b><small>${c.stk === "printed" ? "printed · put it on this book" : c.stk === "failed" ? "didn't print" : "printing…"}</small></div>`;
   const statusOf = (r) => r.status === "saved" ? `<small class="ok">saved${r.title ? " · " + esc(r.title) : ""}${r.copies > 1 ? ` · ${r.copies} copies this shift` : ""}</small>`
     : r.status === "problem" ? `<small class="bad">${esc(r.msg || "problem")}</small>`
     : `<small class="warn">${r.status === "waiting" ? "waiting for internet…" : "sending…"}</small>`;
@@ -473,6 +476,7 @@
       h += `<div class="mini hd" style="padding:6px">${actionArea(c, sh, true)}<button class="x" data-a="min" title="Open">▢</button><button class="x" data-a="hide" title="Hide (bring it back with the Reliant icon or Alt+Shift+R)">×</button></div>`;
       if (c && c.route) h += bannerHtml(c.route, true);
       if (S.rules && S.rules.totes_on && c && c.sent && c.tote && !c.tote.none) h += `<div class="bd" style="padding-top:0"><div class="put"><span>PUT IN</span><b>${esc(c.tote.label)}</b></div></div>`;
+      if (c && c.sticker) h += `<div class="bd" style="padding-top:0">${stickerHtml(c)}</div>`;
       if (fl) h += `<div class="bd" style="padding-top:0"><div class="flash ${fl.kind}">${esc(fl.msg)}</div></div>`;
       root.innerHTML = h + `</div>`; return;
     }
@@ -512,9 +516,10 @@
       else if (c && c.sent && c.tote) h += c.tote.none ? `<div class="put bad">No open tote — set it aside</div>`
         : `<div class="put"><span>PUT IN</span><b>${esc(c.tote.label)}</b><small>${c.tote.books_in}/${c.tote.capacity}</small></div>`;
       else if (c && c.sent) h += `<div class="put dim"><span>Finding a tote…</span></div>`;
+      if (c && c.sticker) h += stickerHtml(c);
       const rec = st.recent || [];
       if (rec.length) h += `<div><div class="lbl">Added to inventory</div><div class="rec">${rec.slice(0, 5).map((r) =>
-          `<div>${r.route ? `<span class="dot" style="background:${r.route.pattern === "rainbow" ? RAINBOW : /^#[0-9a-f]{3,8}$/i.test(r.route.bg || "") ? r.route.bg : "#3a4f47"}" title="${esc(r.route.label + (r.route.tag ? " · " + r.route.tag : ""))}"></span>` : ""}<span class="i">${esc(r.isbn)}</span>${r.pool === "accept" ? ` <b class="pool">ACCEPT</b>` : ""}${r.tote ? ` <b style="font-size:11px">→ ${esc(r.tote)}</b>` : ""}${statusOf(r)}</div><button class="x" data-a="undo" data-ref="${esc(r.ref)}">Undo</button>`).join("")}</div></div>`;
+          `<div>${r.route ? `<span class="dot" style="background:${r.route.pattern === "rainbow" ? RAINBOW : /^#[0-9a-f]{3,8}$/i.test(r.route.bg || "") ? r.route.bg : "#3a4f47"}" title="${esc(r.route.label + (r.route.tag ? " · " + r.route.tag : ""))}"></span>` : ""}<span class="i">${esc(r.isbn)}</span>${r.pool === "accept" ? ` <b class="pool">ACCEPT</b>` : ""}${r.tote ? ` <b style="font-size:11px">→ ${esc(r.tote)}</b>` : ""}${r.sticker ? ` <b style="font-size:11px" title="Copy sticker">🏷 ${esc(r.sticker)}</b>` : ""}${statusOf(r)}</div><button class="x" data-a="undo" data-ref="${esc(r.ref)}">Undo</button>`).join("")}</div></div>`;
       h += `<div class="cnt"><span></span><span class="dim">Scanned</span><span class="dim">Stream</span><span class="dim">Accepts</span>
               <span class="dim">This shift</span><b>${st.scanned || 0}</b><b>${sentShift} <span class="dim">(${pct(sentShift, st.scanned)})</span></b><b>${accShift}</b>
               <span class="dim">Today</span><b>${(td.scanned || 0) + unsynced}</b><b>${Math.max(td.sent || 0, sentShift)}</b><b>${Math.max(td.accepts || 0, accShift)}</b></div>`;

@@ -2,7 +2,7 @@
 // Holds the shift, the current book, the recent list and the send queue, and talks to the
 // Reliant App (Supabase function "used-scan") with this computer's station code.
 // Nothing here ever talks to CashMonkey.
-importScripts("isbn.js", "rules.js");
+importScripts("isbn.js", "rules.js", "sticker-render.js");
 const { isbn13 } = self.RSH_ISBN;
 const URL_IN = "https://vmpysxfmfyvwheqbuicj.supabase.co/functions/v1/used-scan";
 const SCRIPT_ID = "rsh-page";
@@ -47,9 +47,36 @@ async function post(body) {
 }
 function takeCounts(st, j) { if (j && j.shift) st.server = { shift: j.shift, today: j.today, filling: j.filling || null, at: Date.now() }; }
 
+// ---- copy stickers ----------------------------------------------------------
+// A book added while another copy of its ISBN is already in stock comes back with a sticker code (U…).
+// It prints straight away on this computer's Zebra through the Reliant Chit Printer helper (1.3+).
+const HELPER = "http://127.0.0.1:17861";
+async function printSticker(job) {
+  const { rules } = await chrome.storage.local.get("rules");
+  const size = self.RelSticker.sizeOf((rules && rules.sticker_size) || "2.25x1.25");
+  let ok = false, why = "";
+  try {
+    const png = await self.RelSticker.png({ sticker: job.sticker, isbn: job.isbn, title: job.title }, size);
+    const r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ png, width: size.w, height: size.h, kind: "label" }) });
+    const j = await r.json().catch(() => ({}));
+    ok = r.ok && j.ok; if (!ok) why = j.error || "the printer helper said no";
+  } catch { why = "the sticker printer helper isn't running on this computer"; }
+  if (ok) post({ type: "sticker_printed", id: job.id }).catch(() => {});
+  await locked(async () => {
+    const st = await getSt();
+    const rec = st.recent.find((r) => r.ref === job.ref);
+    if (rec) rec.stk = ok ? "printed" : "failed";
+    if (st.current && st.current.ref === job.ref) st.current.stk = ok ? "printed" : "failed";
+    if (ok) flash(st, `Sticker ${job.sticker} printed. Put it on this book (not over the ISBN barcode).`, "warn");
+    else flash(st, `Sticker ${job.sticker} didn't print: ${why}. Write ${job.sticker} on a sticker for now, or print it from the App (Inventory › Used books › Copy stickers).`, "bad");
+    await putSt(st);
+  });
+}
+
 // ---- sending -------------------------------------------------------------
 async function flush() {
-  return locked(async () => {
+  const stickers = [];
+  await locked(async () => {
     const st = await getSt();
     if (!st.queue.length) return;
     const left = [];
@@ -61,6 +88,11 @@ async function flush() {
         const tote = j.tote && j.tote.ok ? j.tote : null;
         if (rec) Object.assign(rec, { status: "saved", id: j.id, title: j.title || null, copies: j.copies_this_shift || 1, msg: null, tote: tote && tote.label });
         if (st.current && st.current.ref === job.ref) st.current.tote = tote ? { label: tote.label, books_in: tote.books_in, capacity: tote.capacity } : { none: true };
+        if (j.sticker && !j.repeat) {
+          if (rec) Object.assign(rec, { sticker: j.sticker, stk: "printing" });
+          if (st.current && st.current.ref === job.ref) Object.assign(st.current, { sticker: j.sticker, stk: "printing" });
+          stickers.push({ id: j.id, ref: job.ref, sticker: j.sticker, isbn: job.isbn, title: j.title || (job.cm && job.cm.title) || "" });
+        }
         const { rules } = await chrome.storage.local.get("rules");
         const totesOn = !!(rules && rules.totes_on);   // totes are switched on in the App's scan rules
         if (totesOn && !tote && !j.repeat) flash(st, "Saved, but there's no open tote — set this book aside and ask a manager to add totes.", "bad");
@@ -73,6 +105,7 @@ async function flush() {
     st.queue = left;
     await putSt(st);
   });
+  for (const k of stickers) await printSticker(k);
 }
 async function syncCount() {
   const st = await getSt();
