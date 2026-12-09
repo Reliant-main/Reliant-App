@@ -256,7 +256,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
         <div class="hk" id="hKpis"></div>
         <div class="cols">
           <section class="pane"><div class="ph"><h2>Needs attention</h2></div><div id="attention"><div class="loadingline">Loading…</div></div></section>
-          <section class="pane"><div class="ph"><h2>Recent shows</h2><button type="button" class="more" data-go="shows:All shows">All shows ›</button></div><div class="tbl" id="recent"><div class="loadingline">Loading…</div></div></section>
+          <section class="pane"><div class="ph"><h2>Recent shows</h2><button type="button" class="more" data-go="fulfillment:All shows">All shows ›</button></div><div class="tbl" id="recent"><div class="loadingline">Loading…</div></div></section>
         </div>
         <section class="pane" id="ordersPane" hidden>
           <div class="ph"><h2>Orders on the way</h2><span class="sub" id="ordersSub"></span><button type="button" class="more" data-go="buying:Waiting to arrive">All waiting ›</button></div>
@@ -329,27 +329,27 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       { label: "Waiting to arrive", url: "orders.html", click: '[data-t="open"]', roles: ["owner", "manager", "scanner"] },
       { label: "Shortages", url: "orders.html", click: '[data-t="short"]', roles: ["owner", "manager", "scanner"] },
       { label: "All orders", url: "orders.html", click: '[data-t="all"]', roles: ["owner", "manager", "scanner"] },
-      { label: "New order", url: "orders.html", click: '[data-t="new"]', roles: MANAGER } ] },
+      { label: "New order", url: "orders.html", click: '[data-t="new"]', roles: MANAGER },
+      { label: "Requests", url: "shows.html", click: '[data-t="requests"]' } ] },
     { id: "inventory", label: "Inventory", icon: I.inv, kids: [
       { label: "On hand", url: "inventory.html", click: '[data-t="hand"]' },
       { label: "En route", url: "inventory.html", click: '[data-t="route"]' },
       { label: "Records review", url: "inventory.html", click: '[data-t="review"]' },
       { label: "Count", url: "inventory.html", click: '[data-t="count"]', roles: ["owner", "manager", "operator", "scanner"] },
       { label: "Adjust & damage", url: "inventory.html", click: '[data-t="adjust"]', roles: ["owner", "manager", "scanner"] } ] },
-    { id: "books", label: "Books", icon: I.books, kids: [
-      { label: "Book Info", url: "books.html" },
-      { label: "Info needed", url: "books.html", click: '[data-f="need"]' } ] },
     { id: "shows", label: "Shows", icon: I.shows, kids: [
       { label: "Show Prep", page: "prep.html", roles: SHOW_CREW },
       { label: "Book Spotlight", page: "live.html", roles: SHOW_CREW },
       { label: "Ticket System", page: "station.html", roles: SHOW_CREW },
-      { label: "All shows", url: "shows.html", click: '[data-t="shows"]' },
       { label: "Customer events", url: "shows.html", click: '[data-t="events"]' },
-      { label: "Requests", url: "shows.html", click: '[data-t="requests"]' } ] },
-    { id: "fulfillment", label: "Fulfillment", icon: I.ful, roles: SHOW_CREW, kids: [
+      { label: "Teleprompter information", url: "books.html" },
+      { label: "Info needed", url: "books.html", click: '[data-f="need"]' } ] },
+    // one menu item, no dropdown: it opens Book Show; the other parts are tabs on the page (kids kept for links)
+    { id: "fulfillment", label: "Fulfillment", icon: I.ful, roles: SHOW_CREW, single: true, kids: [
       { label: "Book Show", url: "fulfillment.html", click: '[data-t="show"]' },
       { label: "Giveaways outside a show", url: "fulfillment.html", click: '[data-t="off"]' },
-      { label: "Cancellations by customer", url: "fulfillment.html", click: '[data-t="cust"]' } ] },
+      { label: "Cancellations by customer", url: "fulfillment.html", click: '[data-t="cust"]' },
+      { label: "All shows", url: "fulfillment.html", click: '[data-t="all"]' } ] },
     { id: "analytics", label: "Analytics", icon: I.ana, roles: MANAGER, kids: [
       { label: "Overview", url: "analytics.html", click: '[data-t="overview"]' },
       { label: "Titles", url: "analytics.html", click: '[data-t="titles"]' },
@@ -365,7 +365,6 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     { id: "used", label: "Used books", icon: I.used, roles: MANAGER, kids: [
       { label: "Loads", url: "used.html", scroll: "section.panel" },
       { label: "Check-ins due", url: "used.html", scroll: "#duePanel" },
-      { label: "Used & vintage shows", url: "used.html", scroll: "section.panel:nth-of-type(4)" },
       { label: "Consignors", url: "used.html", scroll: "#consPanel" } ] },
     { id: "setup", label: "Setup", icon: I.tools, kids: [
       { label: "Computer tools", url: "tools.html" } ] }
@@ -386,12 +385,13 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       .filter(g => g.id === "home" || g.kids.length);
     $("nav").innerHTML = navFor.map(g => g.id === "home"
       ? `<div class="navgrp" data-g="home"><button type="button" class="navbtn" data-home>${svg(g.icon)}<span class="lab">Home</span></button></div>`
+      : g.single ? `<div class="navgrp" data-g="${g.id}"><button type="button" class="navbtn" data-k="${g.id}:0">${svg(g.icon)}<span class="lab"></span></button><div class="kids" hidden></div></div>`
       : `<div class="navgrp" data-g="${g.id}"><button type="button" class="navbtn" data-toggle="${g.id}" aria-expanded="false">${svg(g.icon)}<span class="lab"></span>${CHEV}</button>
          <div class="kids">${g.kids.map((k, i) => `<button type="button" class="kid" data-k="${g.id}:${i}"><span></span>${k.page ? EXT : ""}</button>`).join("")}</div></div>`).join("");
     navFor.forEach(g => {
       const el = $("nav").querySelector(`[data-g="${g.id}"]`);
       if (g.id !== "home") el.querySelector(".lab").textContent = g.label;
-      g.kids.forEach((k, i) => { el.querySelector(`[data-k="${g.id}:${i}"] span`).textContent = k.label; });
+      if (!g.single) g.kids.forEach((k, i) => { el.querySelector(`[data-k="${g.id}:${i}"] span`).textContent = k.label; });
     });
     $("sidefoot").innerHTML = (MANAGER.includes(me.role) ? `<button type="button" class="navbtn" data-settings>${svg(I.gear)}<span class="lab">Settings</span></button>` : "")
       + `<a class="navbtn" href="live.html#display" target="_blank" rel="noopener">${svg(I.tv)}<span class="lab">TV window</span>${EXT}</a>`;
@@ -400,11 +400,12 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   function markNav() {
     $("nav").querySelectorAll(".navgrp").forEach(el => {
       const g = el.dataset.g, isOpen = openGrps.has(g) || (here.grp === g && !hereClosed);
-      el.classList.toggle("open", g !== "home" && isOpen);
+      el.classList.toggle("open", g !== "home" && isOpen && !(navFor.find(x => x.id === g) || {}).single);
       const t = el.querySelector("[data-toggle]"); if (t) t.setAttribute("aria-expanded", String(isOpen));
       el.querySelector(".navbtn").classList.toggle("here", here.grp === g);
     });
     $("nav").querySelectorAll(".kid").forEach(b => b.classList.toggle("here", b.dataset.k === here.kid));
+    // a one-item group stays highlighted on any of its tabs
     const sBtn = $("sidefoot").querySelector("[data-settings]"); if (sBtn) sBtn.classList.toggle("here", here.grp === "settings");
   }
   $("nav").addEventListener("click", e => {
@@ -600,11 +601,11 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
       $("hNote").textContent = "Shows in the last 30 days";
       const recent = [...shows].sort((a, b) => b.date.localeCompare(a.date) || b.name.localeCompare(a.name)).slice(0, 6);
       const tag = t => `<span class="tag ${t === "new" ? "" : esc(t)}">${t === "new" ? "New" : t === "used" ? "Used" : "Vintage"}</span>`;
-      $("recent").innerHTML = recent.length ? `<table><tbody>${recent.map(s => `<tr class="click" data-go="shows:All shows"><td><div class="t">${esc(s.name)} ${tag(s.type)}</div><div class="a">${esc(dShort(s.date))} · ${esc(PLAT[s.plat] || s.plat)}</div></td>
+      $("recent").innerHTML = recent.length ? `<table><tbody>${recent.map(s => `<tr class="click" data-go="fulfillment:All shows"><td><div class="t">${esc(s.name)} ${tag(s.type)}</div><div class="a">${esc(dShort(s.date))} · ${esc(PLAT[s.plat] || s.plat)}</div></td>
         <td class="num">${int(s.sold)} sold${fin ? `<div class="a">${money(s.rev)}</div>` : ""}</td>${fin && D.costs ? `<td class="num"><b>${money(s.after)}</b><div class="a">profit</div></td>` : ""}</tr>`).join("")}</tbody></table>`
         : `<div class="ok-line">No shows yet.</div>`;
       const open = shows.filter(s => !s.closed && s.status === "live");
-      if (open.length) att.push(["warn", open.length, `Show${open.length === 1 ? "" : "s"} not closed yet`, "shows:All shows"]);
+      if (open.length) att.push(["warn", open.length, `Show${open.length === 1 ? "" : "s"} not closed yet`, "fulfillment:All shows"]);
       if (MANAGER.includes(me.role)) {   // operators can ask a manager or owner to close a show
         const { data: rq } = await Promise.resolve(sb.rpc("close_requests_pending")).catch(() => ({}));
         if (rq && rq.length) att.unshift(["warn", rq.length, `Show${rq.length === 1 ? "" : "s"} waiting for you to approve and close`, "fulfillment:Book Show"]);

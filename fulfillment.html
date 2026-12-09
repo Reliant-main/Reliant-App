@@ -188,6 +188,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     <button type="button" role="tab" data-t="show">Book Show</button>
     <button type="button" role="tab" data-t="off">Giveaways outside a show</button>
     <button type="button" role="tab" data-t="cust">Cancellations by customer</button>
+    <button type="button" role="tab" data-t="all">All shows</button>
   </nav>
 
   <!-- ONE SHOW -->
@@ -246,6 +247,11 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
         <input type="search" class="search" id="cq" placeholder="Search customers" autocomplete="off" aria-label="Search customers"></div>
       <div id="custList"><p class="empty">Loading…</p></div>
     </section>
+  </div>
+
+  <!-- ALL SHOWS (moved here from Shows, 2026-12): the Shows page's list, loaded when the tab is first opened -->
+  <div data-pane="all" style="display:contents" hidden>
+    <iframe id="allFrame" title="All shows" style="width:100%;min-height:80vh;border:0;background:transparent"></iframe>
   </div>
 </div>
 <div id="undoBar" role="status" aria-live="polite"><span id="undoTxt"></span><button class="btn sm" type="button" id="undoBtn">Undo</button></div>
@@ -979,7 +985,10 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     document.querySelectorAll("#tabs [data-t]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === t)));
     document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== t);
     if (t === "off") drawOff(); if (t === "cust") loadCust();
+    if (t === "all" && !$("allFrame").src) $("allFrame").src = "shows.html?embed=all";
   }
+  // the All shows list sizes this page to fit it
+  addEventListener("message", e => { if (e.source === $("allFrame").contentWindow && e.data && e.data.allShowsHeight) $("allFrame").style.height = Math.max(600, e.data.allShowsHeight) + "px"; });
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); });
   $("showSel").onchange = () => { showId = +$("showSel").value || null; extra.clear(); openSale = ""; openBuyer = ""; openAssign = ""; $("q").value = ""; drawBundle(); loadShow(); };
   $("showBtns").addEventListener("click", e => {

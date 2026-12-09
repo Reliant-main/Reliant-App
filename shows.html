@@ -111,7 +111,7 @@ a.btn { text-decoration: none; display: inline-block; }
     <button class="btn" id="btnRefresh" type="button">Refresh</button>
   </header>
   <div class="notice bad" id="err" hidden></div>
-  <p class="soon"><b>Running a live show:</b> use <b>Shows → Book Spotlight</b> and pick <b>Real show</b>. Every sale, R, request and damaged copy is saved here as it happens. Open a show to close it, or to go to its Fulfillment.</p>
+  <p class="soon"><b>Running a live show:</b> use <b>Shows → Book Spotlight</b>. Every sale, R, request and damaged copy is saved as it happens. The list of every show is under <b>Fulfillment → All shows</b>.</p>
 
   <section class="kpis" id="kpis" aria-label="Show totals"></section>
 
@@ -158,6 +158,12 @@ a.btn { text-decoration: none; display: inline-block; }
   const dfmt = s => { if (!s) return "–"; const [y, m, d] = s.split("-").map(Number); return `${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${MON[m - 1]} ${d}, ${y}`; };
   const PLAT = { TT: "TikTok", WN: "Whatnot", EB: "eBay" };
   const sb = () => { try { return window.parent.RELIANT.sb; } catch { return null; } };
+  const EMBED = new URLSearchParams(location.search).get("embed") === "all";
+  if (EMBED) {
+    document.documentElement.classList.add("embed");
+    document.head.insertAdjacentHTML("beforeend", `<style>.embed .top, .embed .soon, .embed #tabs { display: none !important; } .embed .wrap { padding-top: 4px; }</style>`);
+    new ResizeObserver(() => { try { parent.postMessage({ allShowsHeight: document.documentElement.scrollHeight }, location.origin); } catch {} }).observe(document.body);
+  }
   let D = null, shows = [];
   const S = { tab: "shows", q: "", type: "", plat: "", shown: 40, rq: "" };
 
@@ -256,7 +262,7 @@ a.btn { text-decoration: none; display: inline-block; }
     const state = s.closed ? `<span class="pill ok">Closed</span> by ${esc(s.closer || "a manager")}${s.closedAt ? " on " + esc(new Date(s.closedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })) : ""}`
       : s.test || s.status === "live" ? `<span class="pill">Open</span>` : `<span class="pill">Copied to the Roster</span> not closed in the App yet`;
     const btns = [];
-    if (CREW.includes(role) && s.type === "new") btns.push(`<a class="btn" href="fulfillment.html?show=${s.id}">Fulfillment →</a>`);
+    if (CREW.includes(role) && s.type === "new") btns.push(`<a class="btn" href="fulfillment.html?show=${s.id}"${EMBED ? ' target="_parent"' : ""}>Fulfillment →</a>`);
     if (s.closed) { if (role === "owner") btns.push(`<button class="btn" type="button" data-reopen="${s.id}">Reopen show</button>`); }
     else if (CREW.includes(role)) btns.push(`<button class="btn${mgr ? " pri" : ""}" type="button" data-close="${s.id}">${mgr ? "Close show…" : "Closing summary"}</button>`);
     return `<div class="closebar">${s.test ? '<span class="pill bad">Test show</span>' : ""}${state}${btns.join("")}</div>`;

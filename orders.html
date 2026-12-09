@@ -482,6 +482,45 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     }
     return o;
   }
+  // Faire invoice PDF: one brand's order (Faire splits a checkout into one order per brand, each with its own
+  // order #, shipping and invoice). Item lines wrap: "Title | default - SKU GTIN $price qty $subtotal" then "#ISBN" on the next line.
+  function readFairePdf(lines) {
+    const o = blank(SUPPLIER_FILES.faire, ["Item", "ISBN", "Price", "Qty", "Subtotal"]);
+    const all = lines.join("\n"); let m, cur = null;
+    if ((m = all.match(/Order #\s*([A-Z0-9]+)\s+placed on\s+([A-Za-z]+\.?\s+\d{1,2},\s*\d{4})/i))) { o.orderNo = m[1]; o.orderDate = toISO(m[2]); }
+    if ((m = all.match(/^Subtotal\s+\$([\d,]+\.\d{2})/m))) o.invSub = numv(m[1]);
+    if ((m = all.match(/^Shipping\s+\$([\d,]+\.\d{2})/m))) o.shipping = numv(m[1]);
+    if ((m = all.match(/^(?:Sales )?Tax\s+\$([\d,]+\.\d{2})/m))) o.tax = numv(m[1]);
+    if ((m = all.match(/^(?:Discount|Promo|Credit)[^$\n]*-?\$([\d,]+\.\d{2})/mi))) o.coupon = numv(m[1]);
+    if ((m = all.match(/Total paid with[^$]*\$([\d,]+\.\d{2})/))) o.invTotal = numv(m[1]);
+    // the brand: the line after "Invoice issued for and on behalf of", minus the bill-to / ship-to names repeated after it
+    const bi = lines.findIndex(l => /Invoice issued for and on behalf of/i.test(l));
+    if (bi >= 0 && lines[bi + 1]) {
+      const w = lines[bi + 1].split(" ");
+      for (let k = Math.floor(w.length / 3); k >= 1; k--) {
+        const a = w.slice(-k).join(" "), b = w.slice(-2 * k, -k).join(" ");
+        if (a === b) { o.brand = w.slice(0, -2 * k).join(" "); break; }
+      }
+      if (!o.brand) o.brand = lines[bi + 1];
+    }
+    if ((m = all.match(/Shipped date:\s*([A-Za-z]+\.?\s+\d{1,2},\s*\d{4})/))) o.shipped = toISO(m[1]);
+    const finish = () => {
+      if (!cur) return;
+      const nm = cur.name.join(" ").replace(/\s+/g, " ").trim(), im = nm.match(/#(\d{13}|\d{9}[\dX])\b/);
+      const title = nm.split(" | ")[0].replace(/\s*\|\s*$/, "").trim();
+      o.lines.push({ raw: [title, im ? im[1] : cur.gtin, money(cur.unit), cur.qty, money(cur.sub)], isbn: im ? im[1] : cur.gtin, title, author: "", qty: cur.qty, unit: cur.unit });
+      cur = null;
+    };
+    for (const ln of lines) {
+      const s = ln.trim();
+      const p = s.match(/^(.*?)\s*(\d{8,13})\s+(\d{8,13})\s+\$([\d,]+\.\d{2})\s+(\d+)\s+\$([\d,]+\.\d{2})$/);
+      if (p) { finish(); cur = { gtin: p[3], unit: numv(p[4]), qty: +p[5], sub: numv(p[6]), name: [p[1]] }; continue; }
+      if (/^(Subtotal|Shipping|Tax|Sales Tax|Discount|Charges and Refunds)\b/i.test(s)) { finish(); continue; }
+      if (cur) { cur.name.push(s.replace(/(\s+\d){1,2}$/, "")); if (/#\d{9,13}/.test(s)) finish(); }
+    }
+    finish();
+    return o;
+  }
   function readTexasBookman(lines) {
     const o = blank(SUPPLIER_FILES.txb, ["SKU", "Name", "Price", "Qty", "Total"]);
     const all = lines.join("\n"); let m, cur = null;
@@ -538,7 +577,8 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     if (name.endsWith(".pdf")) {
       const lines = await pdfLines(buf);
       if (/texasbookman/i.test(lines.join(" "))) return readTexasBookman(lines);
-      throw new Error("This PDF isn't from a supplier the App can read yet (Texas Bookman PDFs are). Save it as a spreadsheet, or ask Claude to add it.");
+      if (/Invoice issued for and on behalf of/i.test(lines.join(" ")) && /Order #\s*[A-Z0-9]+\s+placed on/i.test(lines.join(" "))) return readFairePdf(lines);
+      throw new Error("This PDF isn't from a supplier the App can read yet (Texas Bookman and Faire invoice PDFs are). Save it as a spreadsheet, or ask Claude to add it.");
     }
     if (!xlsxReady) xlsxReady = loadScript(XLSXJS); await xlsxReady;
     const wb = name.endsWith(".csv") ? XLSX.read(new TextDecoder("utf-8").decode(buf).replace(/^﻿/, ""), { type: "string", cellDates: true, raw: true }) : XLSX.read(buf, { type: "array", cellDates: true, raw: false });
@@ -648,7 +688,8 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
       const G2 = totalGap(o);
       const payload = { order_number: o.orderNo, supplier_code: o.sup.code, supplier_name: o.sup.name, order_date: o.orderDate, shipping: o.shipping || 0,
         invoice_total: isFinite(o.invTotal) ? o.invTotal : null, file: o.file || null,
-        notes: G2 ? (o.basis === "invoice" ? `Invoice totals used (${money(Math.abs(G2.gap))} spread across the books)` : `Book lines used as listed (${money(Math.abs(G2.gap))} off the invoice)`) : null,
+        notes: [o.brand ? `Faire brand: ${o.brand}${o.shipped ? ` · shipped ${o.shipped}` : ""}` : "",
+          G2 ? (o.basis === "invoice" ? `Invoice totals used (${money(Math.abs(G2.gap))} spread across the books)` : `Book lines used as listed (${money(Math.abs(G2.gap))} off the invoice)`) : ""].filter(Boolean).join(" · ") || null,
         lines: o.lines.filter(l => l.include).map(l => ({ isbn: l.ok ? key13(l.isbn) : l.isbn, house: !l.ok && l.house, title: l.title, author: l.author, qty: l.qty, unit: Math.round(unitCost(o, l) * 10000) / 10000, landed: landed(o, l) })) };
       const { data, error } = await sb().rpc("order_create", { p: payload });
       if (error) { btn.disabled = false; btn.textContent = "Try again"; r.innerHTML = bad(errMsg(error)); return; }
