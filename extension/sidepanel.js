@@ -81,7 +81,7 @@ function drawStatus() {
 function drawAlerts() {}
 
 const HISTORY = 6;   // sales shown under the latest one
-const waitText = at => { const w = since(at); return w > PAY_WINDOW_S ? "Waiting " + clock(w) : "Waiting " + clock(w) + " / 5:00"; };
+const waitText = at => { const w = since(at); return "Waiting " + clock(w) + (w > PAY_WINDOW_S ? " !" : ""); };
 function payChip(s, p) {
   if (!p.waiting) return `<span class="chip ${p.cls}">${p.text}</span>`;
   return `<span class="chip wait" data-wait="${esc(s.at)}">${waitText(s.at)}</span>`;
@@ -89,14 +89,7 @@ function payChip(s, p) {
 function printBtn(s, big) {
   return `<button class="print" data-print="${s.id}" ${s.reprint ? "disabled" : ""} title="Print another chit for this sale">${s.reprint ? "Sent…" : "Print"}</button>`;
 }
-// long usernames shrink to fit one line (down to 13px), then cut off with "…"
-function fitNames() {
-  document.querySelectorAll("#latest .u, ol.sales .u").forEach(el => {
-    el.style.fontSize = "";
-    let px = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth && px > 13) { px -= 1; el.style.fontSize = px + "px"; }
-  });
-}
+// long usernames are cut off with "…" (one line, no shrinking)
 function saleRow(s, failedList) {
   const p = payState(s);
   const who = s.user ? esc(s.user) : `<span class="bad">Buyer not shown yet</span>`;
@@ -115,17 +108,7 @@ function drawSales() {
   const ok = all.filter(s => !payState(s).failed), failed = all.filter(s => payState(s).failed && !dismissed[s.id]);
   const top = ok[0];
   $("latestBox").hidden = !top;
-  if (top) {
-    const p = payState(top);
-    $("latest").innerHTML = `<div class="latest" data-buyer="${top.buyer_id ?? ""}" title="Show this buyer's history">
-      ${printBtn(top, true)}
-      <span class="u">${top.user ? esc(top.user) : '<span class="bad">Buyer not shown yet</span>'}</span>
-      <span class="bn">${top.num ? "#" + esc(top.num) : "?"}</span>
-      <span class="right"><span class="price">${money(top.price)}</span>${payChip(top, p)}</span>
-      <span class="meta"><span class="when">${timeOf(top.at)}</span>${top.order ? `<span class="ord">Order ${esc(top.order)}</span>` : ""} · ${chitState(top)}</span>
-      <span class="meta">${top.books ? esc(top.books) : '<span class="dim">no book scanned yet</span>'}</span>
-    </div>`;
-  }
+  $("latest").innerHTML = top ? saleRow(top) : "";
   const rest = ok.slice(1, 1 + HISTORY);
   $("listLbl").hidden = !rest.length;
   $("listLbl").textContent = ok.length > 1 + HISTORY ? `Before that (last ${HISTORY} of ${ok.length - 1})` : "Before that";
@@ -133,7 +116,6 @@ function drawSales() {
   $("failBox").hidden = !failed.length;
   $("failLbl").textContent = `Payments that didn't clear (${failed.length})`;
   $("fails").innerHTML = failed.map(s => saleRow(s, true)).join("");
-  fitNames();
 }
 
 function drawBuyer() {
