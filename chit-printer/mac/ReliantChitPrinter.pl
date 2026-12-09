@@ -21,7 +21,7 @@ use File::Copy qw(copy move);
 use POSIX qw(strftime);
 use File::Path qw(make_path);
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.1.1';
 my $PORT        = 17861;
 my %ALLOWED     = ('https://reliant-main.github.io' => 1);
 my $HOME        = $ENV{HOME} || '/tmp';
@@ -76,11 +76,29 @@ sub print_chit {
   $h = 1 unless $h && $h > 0 && $h < 40;
   my ($fh, $file) = tempfile('reliant-chit-XXXXXX', SUFFIX => '.png', TMPDIR => 1, UNLINK => 0);
   binmode $fh; print $fh $png; close $fh;
+  # 1.1.1: hand the printer a PDF page exactly the label's size (made with macOS's own "sips"), instead of the
+  # picture itself. Printing the bare picture shrank the chit into one corner of the label on some Macs.
+  my $send = $file; my @tmp = ($file);
+  if (length($png) > 24 && substr($png, 1, 3) eq 'PNG') {
+    my ($pw, $ph) = unpack('NN', substr($png, 16, 8));
+    my $dpi = $pw && $w ? sprintf('%.3f', $pw / $w) : 0;
+    if ($dpi > 0) {
+      (my $sized = $file) =~ s/\.png$/-sized.png/;
+      (my $pdf = $file) =~ s/\.png$/.pdf/;
+      push @tmp, $sized, $pdf;
+      if (quiet('sips', '-s', 'dpiWidth', $dpi, '-s', 'dpiHeight', $dpi, $file, '--out', $sized) == 0
+          && quiet('sips', '-s', 'format', 'pdf', $sized, '--out', $pdf) == 0 && -s $pdf) {
+        $send = $pdf;
+      } else {
+        log_line("Couldn't make a PDF of the chit; printing the picture instead.");
+      }
+    }
+  }
   my $media = sprintf('Custom.%sx%sin', fmt($w), fmt($h));
   my @cmd = ('lp', '-d', $printer, '-t', 'Reliant chit',
              '-o', "media=$media", '-o', 'fit-to-page',
              '-o', 'page-left=0', '-o', 'page-right=0', '-o', 'page-top=0', '-o', 'page-bottom=0',
-             $file);
+             $send);
   my $out = '';
   my $pid = open(my $ph, '-|');
   die "Couldn't start printing\n" unless defined $pid;
@@ -88,8 +106,16 @@ sub print_chit {
   { local $/; $out = <$ph> // ''; }
   close $ph;
   my $rc = $? >> 8;
-  unlink $file;
+  unlink $_ for @tmp;
   die "The printer refused the chit: " . ($out =~ s/\s+$//r) . "\n" if $rc != 0;
+}
+# run a command with its output thrown away; returns its exit code
+sub quiet {
+  my $pid = fork();
+  return -1 unless defined $pid;
+  if (!$pid) { open STDOUT, '>', '/dev/null'; open STDERR, '>', '/dev/null'; exec @_; exit 127; }
+  waitpid($pid, 0);
+  return $? >> 8;
 }
 sub fmt { my $n = sprintf('%.2f', $_[0]); $n =~ s/\.?0+$//; return $n; }
 
