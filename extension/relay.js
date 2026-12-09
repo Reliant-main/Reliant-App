@@ -97,7 +97,14 @@
   }
   function sales(out) {
     if (mode !== "read" || !out) return;
-    const list = Array.isArray(out) ? out : (out.sales || []);
+    let list = Array.isArray(out) ? out : (out.sales || []);
+    // Several sales read at once (e.g. the reader catching up after a reconnect): send them oldest first, so new
+    // buyers are numbered in the order they bought. TikTok lists newest first. Only sorted when every sale has its
+    // purchase time; otherwise the page's order is kept.
+    const tOf = s => (s && s.at ? Date.parse(s.at) : NaN);
+    if (list.length > 1 && list.every(s => !s || !s.event_id || Number.isFinite(tOf(s)))) {
+      list = list.map((s, i) => ({ s, i })).sort((a, b) => ((tOf(a.s) || 0) - (tOf(b.s) || 0)) || (a.i - b.i)).map(x => x.s);
+    }
     if (!Array.isArray(out) && out.feed) {
       feedSeenAt = Date.now();
       feedTotal = out.feed.total;

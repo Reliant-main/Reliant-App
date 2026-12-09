@@ -12,12 +12,13 @@ async function settings() {
   return { studio: s.studio || "", printChits: s.printChits !== false, label: s.label || null };
 }
 
-async function post(body) {
+async function post(body, timeoutMs = 0) {
   const { code, endpoint } = await chrome.storage.local.get(["code", "endpoint"]);   // "endpoint" is only set when testing
   if (!code) throw new Error("Not connected yet. Paste a connection code.");
   const { studio } = await settings();
   const r = await fetch(endpoint || URL_IN, { method: "POST", headers: { "content-type": "application/json", "x-reader-code": code },
-                                               body: JSON.stringify(studio ? { ...body, studio } : body) });
+                                               body: JSON.stringify(studio ? { ...body, studio } : body),
+                                               signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "The Ticket System didn't answer (" + r.status + ")");
   return j;
@@ -93,6 +94,17 @@ async function markPrint(saleId, rec) {
   await chrome.storage.session.set({ prints });
 }
 
+// Sales go to the Ticket System one at a time, in the order the page reader sends them (oldest first).
+// A new buyer's number is given when their first sale arrives, so sending several at once let them arrive
+// in any order (show 235: a 6-sale backlog sent together came back numbered 1, 4, 3, 5, 5, 2).
+// Each one waits at most 20 s, so one slow request can't hold up the rest.
+let saleChain = Promise.resolve();
+function postSale(msg) {
+  const job = saleChain.then(() => post(msg, 20000));
+  saleChain = job.catch(() => {});
+  return job;
+}
+
 // One chit at a time, in the order sales come in.
 let chain = Promise.resolve();
 function printChit(d, opts = {}) {
@@ -155,7 +167,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       }
       if (msg.type === "capture") { const j = await post(msg); await bump("captures", j.stored || 0, j.full ? { lastError: "Learning limit reached for this hour" } : {}); }
       else if (msg.type === "sale") {
-        const j = await post(msg);
+        const j = await postSale(msg);
         if (j.skipped) await bump("skipped", 1, { lastSkip: j.skipped });
         else if (msg.update) await bump("updates", 1, msg.status === "cancelled" ? { lastSale: `Payment failed: ${msg.buyer && msg.buyer.username || "buyer"} · $${msg.price ?? "?"}` } : {});
         else {

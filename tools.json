@@ -48,7 +48,7 @@
     {
       "id": "page-reader",
       "name": "Reliant Page Reader",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "kind": "chrome",
       "file": "extension/reliant-page-reader.zip",
       "where": "The computer that runs the live show page (TikTok, Whatnot or eBay) in Chrome.",
@@ -66,6 +66,7 @@
         "In Chrome, go to chrome://extensions and click the round arrow on Reliant Page Reader. Its connection stays."
       ],
       "changes": [
+        "0.9.1 (Dec 9): when several sales come in at once (for example after the reader reconnects mid-show), they're sent oldest first and one at a time, so new buyers are numbered in the order they bought.",
         "0.9.0 (Dec 2026): a new sidebar layout. The latest sale sits at the top, larger, then the 4 sales before it; the rest are under Earlier sales. Every sale has a big Print button on the left and shows its order number. Payments that didn't clear are listed at the bottom in red, each with an Acknowledge button. This computer folds up like Settings.",
         "0.8.1 (Dec 8): the new grid chit layout (buyer # and price on the left; username, date and time on the right, each centered in its space; the buyer # white on a black box; the order # in the bottom-right corner; a warning sign when a payment didn't clear).",
         "0.8.0 (Dec 7): prints each sale's chit on this computer the moment the sale comes in (no delay from a hidden tab); chits fill the label; set this computer's studio once, and the Ticket System page follows that studio's show from the moment it goes live. The sidebar shows Chit printed or Chit didn't print for every sale.",
