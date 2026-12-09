@@ -392,7 +392,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
   });
 
   // ================================================================ new orders from supplier files
-  const SUPPLIER_FILES = { bd: { code: "BD", name: "Book Depot" }, faire: { code: "FAIRE", name: "Faire" }, txb: { code: "TB", name: "Texas Bookman" } };
+  const SUPPLIER_FILES = { bd: { code: "BD", name: "Book Depot" }, faire: { code: "FAIRE", name: "Faire" }, txb: { code: "TB", name: "Texas Bookman" }, ing: { code: "ING", name: "Ingram" } };
   const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
   const XLSXJS = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
   const text = v => String(v ?? "").trim();
@@ -521,6 +521,47 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     finish();
     return o;
   }
+  // Ingram packing list PDF (Pack Slip Details or Carton Details; both are "Packing List, Not an Invoice").
+  // Each item: the title's first line, then "qty ISBN [PO] retail disc% price ext", then the rest of the title.
+  // The same title can be split across cartons, so lines with the same ISBN and price are added together.
+  function readIngram(lines) {
+    const o = blank(SUPPLIER_FILES.ing, ["Title", "ISBN", "List", "Disc %", "Price", "Qty", "Total"]);
+    const all = lines.join("\n"); let m;
+    if ((m = all.match(/\n([A-Z0-9]{6,})\s+[A-Z]{1,3}\s+(\d{1,2}\/\d{1,2}\/\d{4})\s/))) { o.orderNo = m[1]; o.orderDate = toISO(m[2]); }
+    if ((m = all.match(/Total Cost:\s*\$?([\d,]+\.\d{1,2})/))) { o.invSub = numv(m[1]); }
+    const free = /Free Freight[\s\S]{0,200}?\s(Y|N)\s*$/m.exec(all);
+    o.shipping = 0; if (isFinite(o.invSub)) o.invTotal = o.invSub;
+    const tc = s => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(Of|The|And|A|An|In|On|To|For|At|By)\b/g, (w, x, i) => i ? w.toLowerCase() : w)
+      .replace(/\b(Ii|Iii|Iv)\b/g, w => w.toUpperCase());
+    const items = [], skip = /^(Qty PO|Title Product Id|Shipped Number|Carton (#|Number)|Tracking Number|\d+ 1Z|Packing List|Not an Invoice)/i;
+    let buf = [], last = null;
+    const itemRe = /^(\d+)\s+(97[89]\d{10}|\d{9}[\dX])\s+(?:\S+\s+)?([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s+\S+)?$/;
+    for (const ln of lines) {
+      const s = ln.trim();
+      if (/^Total List Price/i.test(s)) break;
+      if (skip.test(s)) { if (last) { last.more.push(...buf); last = null; } buf = []; continue; }
+      const p = s.match(itemRe);
+      if (p) {
+        if (last) last.more.push(...buf.slice(0, -1));
+        const first = last ? buf.slice(-1) : buf;
+        last = { qty: +p[1], isbn: p[2], list: numv(p[3]), pct: numv(p[4]), unit: numv(p[5]), ext: numv(p[6]), first, more: [] };
+        items.push(last); buf = []; continue;
+      }
+      if (items.length || buf.length < 4) buf.push(s);
+    }
+    if (last) last.more.push(...buf);
+    const by = new Map();
+    for (const it of items) {
+      const full = [...it.first, ...it.more].join(" ").replace(/\s+/g, " ").trim();
+      const k = it.isbn + "|" + it.unit, prev = by.get(k);
+      if (prev) { prev.qty += it.qty; prev.ext += it.ext; continue; }
+      by.set(k, { ...it, full, title: tc(full.split(" (")[0].trim()) });
+    }
+    for (const it of by.values())
+      o.lines.push({ raw: [it.full, it.isbn, money(it.list), it.pct + "%", money(it.unit), it.qty, money(it.ext)], isbn: it.isbn, title: it.title, author: "", qty: it.qty, unit: it.unit });
+    if (free && free[1] === "N") o.freightNote = "Freight was not free on this order; add the shipping from the Ingram invoice.";
+    return o;
+  }
   function readTexasBookman(lines) {
     const o = blank(SUPPLIER_FILES.txb, ["SKU", "Name", "Price", "Qty", "Total"]);
     const all = lines.join("\n"); let m, cur = null;
@@ -577,8 +618,9 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     if (name.endsWith(".pdf")) {
       const lines = await pdfLines(buf);
       if (/texasbookman/i.test(lines.join(" "))) return readTexasBookman(lines);
+      if (/Ingram Content Group/i.test(lines.join(" ")) && /Packing List/i.test(lines.join(" "))) return readIngram(lines);
       if (/Invoice issued for and on behalf of/i.test(lines.join(" ")) && /Order #\s*[A-Z0-9]+\s+placed on/i.test(lines.join(" "))) return readFairePdf(lines);
-      throw new Error("This PDF isn't from a supplier the App can read yet (Texas Bookman and Faire invoice PDFs are). Save it as a spreadsheet, or ask Claude to add it.");
+      throw new Error("This PDF isn't from a supplier the App can read yet (Texas Bookman, Faire invoice and Ingram packing list PDFs are). Save it as a spreadsheet, or ask Claude to add it.");
     }
     if (!xlsxReady) xlsxReady = loadScript(XLSXJS); await xlsxReady;
     const wb = name.endsWith(".csv") ? XLSX.read(new TextDecoder("utf-8").decode(buf).replace(/^﻿/, ""), { type: "string", cellDates: true, raw: true }) : XLSX.read(buf, { type: "array", cellDates: true, raw: false });
