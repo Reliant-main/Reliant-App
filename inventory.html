@@ -88,6 +88,8 @@ tr:last-child td { border-bottom: 0; }
   .route td { display: block; border: 0 !important; padding: 2px 0 !important; }
   .route td.hide-sm { display: none; }
 }
+.usort { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.usort select { font: 500 14px var(--f-ui); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
 </style>
 <style>
 .btn.primary { background: var(--accent); color: #0e1915; border-color: var(--accent); font-weight: 600; }
@@ -137,6 +139,7 @@ tr:last-child td { border-bottom: 0; }
     <button type="button" role="tab" data-t="costs" id="tabCosts" hidden>Missing costs <span class="n" id="nCosts"></span></button>
     <button type="button" role="tab" data-t="count" id="tabCount" hidden>Count</button>
     <button type="button" role="tab" data-t="adjust" id="tabAdjust" hidden>Adjust &amp; damage</button>
+    <button type="button" role="tab" data-t="used">Used books <span class="n" id="nUsed"></span></button>
   </nav>
 
   <section data-pane="count" style="display:contents" hidden>
@@ -229,6 +232,28 @@ tr:last-child td { border-bottom: 0; }
     <div class="tbl" id="reviewTbl"></div>
   </section>
 
+  <!-- USED BOOKS: the used inventory on hand (copies in stock), a plain list for now; not linked to the other tabs -->
+  <section class="panel" data-pane="used" hidden>
+    <div class="ph">
+      <div><h2>Used books on hand</h2><span class="sub" id="usedSub"></span></div>
+      <div class="row">
+        <input type="search" class="search" id="uq" placeholder="Search title, author, ISBN, box or load" aria-label="Search used books" autocomplete="off">
+        <label class="usort">Sort <select id="usort" aria-label="Sort used books">
+          <option value="new">Newest added</option>
+          <option value="old">Longest on hand</option>
+          <option value="title">Title A–Z</option>
+          <option value="author">Author A–Z</option>
+          <option value="box">Box</option>
+          <option value="load">Load</option>
+          <option value="rs">Most R’s</option>
+        </select></label>
+      </div>
+    </div>
+    <div class="tbl" id="usedTbl"><p class="empty">Loading…</p></div>
+    <div id="usedMore"></div>
+    <p class="how">Every used copy in stock, one row per copy, from the scanning stations. Box is the stream box the Scan Helper assigned; the tag (BE ACCEPT or SBYB) says where it goes if it doesn't sell.</p>
+  </section>
+
   <section class="panel" data-pane="costs" hidden>
     <div class="ph"><div><h2>Missing costs</h2><span class="sub" id="costSub"></span></div>
       <div class="row"><input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off">
@@ -317,6 +342,7 @@ tr:last-child td { border-bottom: 0; }
     $("nReview").textContent = int(reviewN);
     document.querySelectorAll("#tabs [data-t]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === S.tab)));
     document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== S.tab);
+    if (S.tab === "used") usedView();
     if (S.tab === "hand") renderHand(); else if (S.tab === "route") renderRoute(); else if (S.tab === "review") renderReview(); else if (S.tab === "costs") renderCosts(); else if (S.tab === "count") countView(); else if (S.tab === "adjust") adjView();
   }
   function renderHand() {
@@ -763,6 +789,50 @@ tr:last-child td { border-bottom: 0; }
   });
   $("costTbl").addEventListener("keydown", e => { const i = e.target.closest("[data-cost]"); if (i && e.key === "Enter") saveCost(i.dataset.cost); });
   $("costQ").addEventListener("input", e => { costQ = e.target.value; renderCosts(); });
+
+  // ---------- used books on hand (used_on_hand view; read in pages of 1,000) ----------
+  let U = null, uLoading = false;
+  const US = { q: "", sort: "new", shown: 100 };
+  async function usedLoad() {
+    if (uLoading) return; uLoading = true;
+    const c = sb(), out = [];
+    try {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await c.from("used_on_hand").select("copy_id,isbn,title,author,published_text,binding,genre,load_name,source_code,scanned_at,days_on_hand,times_rejected,inventory_tag,station_box").order("copy_id").range(from, from + 999);
+        if (error) throw error;
+        out.push(...(data || [])); if (!data || data.length < 1000) break;
+      }
+      U = out;
+    } catch (e) { $("usedTbl").innerHTML = `<p class="notice bad">${esc(e.message || e)}</p>`; uLoading = false; return; }
+    uLoading = false; $("nUsed").textContent = int(U.length); usedDraw();
+  }
+  function usedView() { if (!U) usedLoad(); else usedDraw(); }
+  const ucmp = {
+    new: (a, b) => (b.scanned_at || "").localeCompare(a.scanned_at || ""),
+    old: (a, b) => (b.days_on_hand || 0) - (a.days_on_hand || 0),
+    title: (a, b) => (a.title || "~").localeCompare(b.title || "~"),
+    author: (a, b) => (a.author || "~").localeCompare(b.author || "~") || (a.title || "").localeCompare(b.title || ""),
+    box: (a, b) => (a.station_box || "~").localeCompare(b.station_box || "~") || (a.title || "").localeCompare(b.title || ""),
+    load: (a, b) => (a.load_name || "~").localeCompare(b.load_name || "~") || (b.scanned_at || "").localeCompare(a.scanned_at || ""),
+    rs: (a, b) => (b.times_rejected || 0) - (a.times_rejected || 0) || (b.days_on_hand || 0) - (a.days_on_hand || 0)
+  };
+  function usedDraw() {
+    if (!U) return;
+    const words = US.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = U.filter(x => !words.length || words.every(w => [x.title, x.author, x.isbn, x.station_box, x.inventory_tag, x.load_name, x.source_code, x.genre].join(" ").toLowerCase().includes(w))).sort(ucmp[US.sort] || ucmp.new);
+    const titles = new Set(list.map(x => x.isbn)).size;
+    $("usedSub").textContent = `${int(list.length)} cop${list.length === 1 ? "y" : "ies"} · ${int(titles)} title${titles === 1 ? "" : "s"}${words.length ? ` matching “${US.q.trim()}”` : ""}`;
+    $("usedTbl").innerHTML = list.length ? `<table><thead><tr><th class="plain">Title</th><th class="plain">Box</th><th class="plain hide-sm">Load</th><th class="plain num">Days on hand</th><th class="plain num">R’s</th></tr></thead><tbody>${
+      list.slice(0, US.shown).map(x => `<tr><td><div class="t">${esc(x.title || "Title not recorded")}${x.inventory_tag ? ` <span class="pill">${esc(x.inventory_tag)}</span>` : ""}</div><div class="a">${esc([x.author, x.isbn, x.binding, x.published_text].filter(Boolean).join(" · "))}</div></td>
+        <td>${esc(x.station_box || "–")}${x.genre ? `<div class="a">${esc(x.genre)}</div>` : ""}</td>
+        <td class="hide-sm">${esc(x.load_name || "–")}${x.source_code ? `<div class="a">${esc(x.source_code)}</div>` : ""}</td>
+        <td class="num">${int(x.days_on_hand)}</td><td class="num">${x.times_rejected ? int(x.times_rejected) : "–"}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="empty">${words.length ? "No used books match." : "No used books in stock."}</p>`;
+    $("usedMore").innerHTML = list.length > US.shown ? `<button type="button" class="btn" id="usedMoreBtn">Show ${int(Math.min(100, list.length - US.shown))} more</button>` : "";
+  }
+  $("uq").addEventListener("input", e => { US.q = e.target.value; US.shown = 100; usedDraw(); });
+  $("usort").onchange = e => { US.sort = e.target.value; US.shown = 100; usedDraw(); };
+  $("usedMore").addEventListener("click", e => { if (e.target.id === "usedMoreBtn") { US.shown += 100; usedDraw(); } });
 
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.tab = b.dataset.t; render(); });
   $("kpis").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go;
