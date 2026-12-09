@@ -50,6 +50,8 @@
     const { data: p, error } = await sb.rpc("close_preview", { p_show: show.id });
     let route = null;
     try { const r = await sb.rpc("used_route_preview", { p_show: show.id }); if (!r.error) route = r.data; } catch {}
+    let recheck = null;   // used sales that never took their copy out of stock: matched again at close
+    try { const r = await sb.rpc("used_recheck", { p_show: show.id, p_apply: false }); if (!r.error) recheck = r.data; } catch {}
     if (error) { m.el.innerHTML = `<p class="rc-msg no">${esc(error.message)}</p><div class="rc-row"><button class="btn" type="button" data-x>Back</button></div>`; m.el.querySelector("[data-x]").onclick = m.close; return; }
     const checks = [];
     if (p.no_cost.length) checks.push(`${int(p.no_cost.length)} sale${p.no_cost.length === 1 ? " has" : "s have"} no cost, so it’s left out of profit (profit is understated until a cost is added in Inventory → Missing costs)<span class="sm">${esc(p.no_cost.slice(0, 8).join(" · "))}${p.no_cost.length > 8 ? ` · and ${int(p.no_cost.length - 8)} more` : ""}</span>`);
@@ -68,6 +70,7 @@
       </div>
       <div><div class="rc-how" style="margin-bottom:6px">Check before closing</div>
         <ul class="rc-checks">${checks.length ? checks.map(c => `<li>${c}</li>`).join("") : `<li class="ok">Nothing looks off.</li>`}</ul></div>
+      ${recheckHtml(recheck)}
       ${routeHtml(route)}
       <p class="rc-how">Closing makes the show final: no more cancellations, giveaways or changes unless an owner reopens it. This summary is saved with the show.</p>
       ${p.request && p.request.status === "pending" ? `<p class="rc-msg ok">${p.manager ? `${esc(p.request.by || "Staff")} asked for this show to be closed.` : `Sent for approval${p.request.by ? " by " + esc(p.request.by) : ""}. A manager or owner will review and close it.`}</p>` : ""}
@@ -92,11 +95,21 @@
       const { error: e2 } = await sb.rpc("close_show", { p_show: show.id });
       const msg = m.el.querySelector("[data-msg]");
       if (e2) { go.disabled = false; msg.className = "rc-msg no"; msg.textContent = e2.message; return; }
-      msg.className = "rc-msg ok"; msg.textContent = "Closed." + routeDone(route); go.remove();
+      msg.className = "rc-msg ok"; msg.textContent = "Closed." + recheckDone(recheck) + routeDone(route); go.remove();
       m.el.querySelector("[data-x]").textContent = "Done";
       if (onDone) onDone();
     };
   }
+
+  // Used shows: sales whose copy is still showing as in stock (ISBN added or fixed after the sale) are matched at close.
+  function recheckHtml(rc) {
+    if (!rc || !(+rc.count)) return "";
+    const names = (rc.copies || []).map(c => `${c.sale_number != null ? "#" + c.sale_number + " " : ""}${c.title || "ISBN " + c.isbn}`);
+    return `<div><div class="rc-how" style="margin-bottom:6px">Used inventory re-check</div>
+      <ul class="rc-piles"><li><span class="n">${int(rc.count)}</span><span class="w">Sold, but still in used inventory</span>
+      <span class="sm">Closing takes ${+rc.count === 1 ? "this copy" : "these copies"} out of stock: ${esc(names.slice(0, 6).join(" · "))}${names.length > 6 ? ` · and ${int(names.length - 6)} more` : ""}</span></li></ul></div>`;
+  }
+  function recheckDone(rc) { const n = rc ? +rc.count : 0; return n ? ` ${int(n)} sold cop${n === 1 ? "y" : "ies"} taken out of used inventory.` : ""; }
 
   // Used shows: where the books that didn't sell go when the show is closed.
   const PILES = {
