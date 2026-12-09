@@ -80,7 +80,7 @@ function drawStatus() {
 // and a sale whose payment didn't clear moves to the red list at the bottom (kept for the whole show).
 function drawAlerts() {}
 
-const HISTORY = 6;   // sales shown under the latest one
+const HISTORY = 4;   // sales shown under the latest one; the rest are in the Earlier sales drop-down
 const waitText = at => { const w = since(at); return "Waiting " + clock(w) + (w > PAY_WINDOW_S ? " !" : ""); };
 function payChip(s, p) {
   if (!p.waiting) return `<span class="chip ${p.cls}">${p.text}</span>`;
@@ -111,7 +111,11 @@ function drawSales() {
   $("latest").innerHTML = top ? saleRow(top) : "";
   const rest = ok.slice(1, 1 + HISTORY);
   $("listLbl").hidden = !rest.length;
-  $("listLbl").textContent = ok.length > 1 + HISTORY ? `Before that (last ${HISTORY} of ${ok.length - 1})` : "Before that";
+  $("listLbl").textContent = "Before that";
+  const older = ok.slice(1 + HISTORY);
+  $("olderBox").hidden = !older.length;
+  $("olderLbl").textContent = `Earlier sales (${older.length})`;
+  $("older").innerHTML = older.map(s => saleRow(s)).join("");
   $("sales").innerHTML = rest.map(s => saleRow(s)).join("") || (top ? "" : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`);
   $("failBox").hidden = !failed.length;
   $("failLbl").textContent = `Payments that didn't clear (${failed.length})`;
@@ -227,7 +231,7 @@ async function onListClick(e) {
   const li = e.target.closest("[data-buyer]");
   if (li && li.dataset.buyer) openBuyer(li.dataset.buyer);
 }
-["latest", "sales", "fails"].forEach(id => $(id).addEventListener("click", onListClick));
+["latest", "sales", "older", "fails"].forEach(id => $(id).addEventListener("click", onListClick));
 $("buyerBox").addEventListener("click", e => { if (e.target.id === "back") { buyerView = null; drawAll(); } });
 
 $("plat").onchange = async () => {

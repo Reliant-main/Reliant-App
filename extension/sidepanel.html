@@ -81,6 +81,10 @@
   .failbox .lbl { color: var(--bad); }
   .failbox ol.sales li { border-color: var(--bad); grid-template-columns: 86px 38px minmax(0, 1fr) auto; }
   .failbox .num { font-size: 20px; }
+  details.older { margin-top: 8px; }
+  details.older > summary { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
+  details.older[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .olderscroll { max-height: 340px; overflow-y: auto; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 6px; }
   details.fold > summary { cursor: pointer; color: var(--dim); font-weight: 600; }
 </style></head>
 <body>
@@ -97,6 +101,7 @@
   <section id="listBox">
     <div id="latestBox" hidden><div class="lbl">Latest sale</div><ol class="sales big" id="latest"></ol></div>
     <div class="lbl" id="listLbl" style="margin-top:10px">Before that</div><ol class="sales" id="sales"></ol>
+    <details class="fold older" id="olderBox" hidden><summary id="olderLbl">Earlier sales</summary><div class="olderscroll"><ol class="sales" id="older"></ol></div></details>
     <div class="failbox" id="failBox" hidden style="margin-top:12px"><div class="lbl" id="failLbl">Payments that didn't clear</div><ol class="sales" id="fails"></ol></div>
   </section>
   <section id="buyerBox" hidden></section>
