@@ -888,7 +888,9 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
       const { data, error } = await sb().rpc("order_create", { p: payload });
       if (error) { btn.disabled = false; btn.textContent = "Try again"; r.innerHTML = bad(errMsg(error)); return; }
       const keptErr = o.fileObj ? await keepFile(data.order_id, o.fileObj, "supplier_file") : null;
-      o.done = `<span class="ok">Saved: ${int(data.lines)} titles, ${int(data.units)} books, on the way.${data.new_titles ? ` ${int(data.new_titles)} new title${data.new_titles === 1 ? "" : "s"} added to the book list; fill in their details in Teleprompter information.` : ""}${o.fileObj && !keptErr ? " The file is kept with the order." : ""}</span>${keptErr ? ` <span class="no">The order is saved, but its file wasn't kept: ${esc(keptErr)}. Open the order and add it there.</span>` : ""}`;
+      let needInfo = 0;
+      try { const r = await sb().rpc("info_needed_from_orders"); needInfo = (r.data || []).filter(x => (x.orders || []).some(y => y.order_id === data.order_id)).length; } catch {}
+      o.done = `<span class="ok">Saved: ${int(data.lines)} titles, ${int(data.units)} books, on the way.${data.new_titles ? ` ${int(data.new_titles)} new title${data.new_titles === 1 ? "" : "s"} added to the book list.` : ""}${o.fileObj && !keptErr ? " The file is kept with the order." : ""}${needInfo ? ` ${int(needInfo)} title${needInfo === 1 ? " needs" : "s need"} Teleprompter information; they're listed under Shows › Teleprompter information › From recent orders.` : ""}</span>${keptErr ? ` <span class="no">The order is saved, but its file wasn't kept: ${esc(keptErr)}. Open the order and add it there.</span>` : ""}`;
       BOOKS = null; await bookInfo().catch(() => {}); await load(); drawNew();
     };
     return p;

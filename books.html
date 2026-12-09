@@ -160,7 +160,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     <div class="chips" id="filters" role="group" aria-label="Filter"></div>
     <div class="tbl" id="tbl"></div>
     <div id="more"></div>
-    <p class="how">Info needed lists books in stock or on order that are missing an author, Goodreads score, genre or synopsis (and spice for romance). These details are what Book Spotlight shows on the TV.</p>
+    <p class="how"><b>From recent orders</b> lists books on an order that's still on the way or was received in the last 30 days and is missing an author, Goodreads score, genre or synopsis (and spice for romance), the details Book Spotlight shows on the TV. It updates by itself when an order is added in Buying. To fill them all in at once, ask Claude: "Fill in the Teleprompter information for the recent-orders list." <b>Info needed (all stock)</b> is the same check across everything in stock or on order.</p>
   </section>
 </div>
 <div class="drawer" id="drawer" hidden><div class="card" id="drawerCard" role="dialog" aria-modal="true" aria-label="Edit book"></div></div>
@@ -174,15 +174,16 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
   const me = () => { try { return window.parent.RELIANT.staff || {}; } catch { return {}; } };
   const isMgr = () => ["owner", "manager"].includes(me().role);
   const bad = t => `<span class="no">${esc(t)}</span>`;
-  let B = [], G = [], T = [], gName = new Map(), tName = new Map();
-  const S = { q: "", f: "need", shown: 100 };
+  let B = [], G = [], T = [], gName = new Map(), tName = new Map(), ORD = new Map();
+  const S = { q: "", f: "orders", shown: 100 };
   const setStatus = (k, t) => { $("dot").className = "dot " + k; $("statusText").textContent = t; };
 
   async function load() {
     const c = sb();
     if (!c) { setStatus("err", "Not signed in"); return; }
     setStatus("busy", "Loading…");
-    const [b, g, t, l] = await Promise.all([c.rpc("book_info_list"), c.from("genres").select("*").order("sort_order"), c.from("tropes").select("*").order("name"), c.rpc("ful_live")]);
+    const [b, g, t, l, o] = await Promise.all([c.rpc("book_info_list"), c.from("genres").select("*").order("sort_order"), c.from("tropes").select("*").order("name"), c.rpc("ful_live"), c.rpc("info_needed_from_orders")]);
+    ORD = new Map(((o && o.data) || []).map(x => [x.isbn, x.orders || []]));
     if (b.error) { setStatus("err", "Couldn’t load"); $("err").hidden = false; $("err").textContent = b.error.message; return; }
     G = g.data || []; T = t.data || []; gName = new Map(G.map(x => [x.id, x])); tName = new Map(T.map(x => [x.id, x.name]));
     B = (b.data || []).map(r => ({ isbn: r[0], title: r[1], author: r[2], gr: r[3], spice: r[4], release: r[5], genres: r[6] || [], tropes: r[7] || [], series: r[8] || "", synopsis: r[9] || "", notes: r[10] || "", pron: r[11] || "", onHand: +r[12] || 0, route: +r[13] || 0 }));
@@ -199,8 +200,12 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     if (!x.synopsis) m.push("synopsis"); if (romance(x) && x.spice == null) m.push("spice");
     return m;
   }
+  // "From recent orders": books on an order that's still on the way or was received in the last 30 days,
+  // missing what the TV shows (worked out in the database by info_needed_from_orders, so a new order shows up at once)
+  const ordLine = x => { const os = ORD.get(x.isbn) || []; return os.map(o => `${o.order}${o.en_route ? ` · ${o.en_route} on the way` : o.received_on ? ` · received ${o.received_on}` : ""}`).join("; "); };
   const FILTERS = [
-    ["need", "Info needed", x => (x.onHand > 0 || x.route > 0) && x.miss.length],
+    ["orders", "From recent orders", x => ORD.has(x.isbn) && x.miss.length],
+    ["need", "Info needed (all stock)", x => (x.onHand > 0 || x.route > 0) && x.miss.length],
     ["stock", "In stock or on order", x => x.onHand > 0 || x.route > 0],
     ["all", "All books", () => true]
   ];
@@ -210,10 +215,10 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     const list = B.filter(fn).filter(x => words.every(w => (x.title + " " + x.author + " " + x.isbn).toLowerCase().includes(w)));
     $("sub").textContent = `${int(list.length)} book${list.length === 1 ? "" : "s"}`;
     $("tbl").innerHTML = list.length ? `<table><thead><tr><th class="plain">Title</th><th class="plain num">GR</th><th class="plain num hide-sm">Spice</th><th class="plain hide-sm">Genres</th><th class="plain num">On hand</th><th class="plain">Missing</th></tr></thead><tbody>${
-      list.slice(0, S.shown).map(x => `<tr class="trow" tabindex="0" data-isbn="${esc(x.isbn)}"><td><div class="t">${esc(x.title)}</div><div class="a">${esc(x.author || "—")} · ${esc(x.isbn)}</div></td>
+      list.slice(0, S.shown).map(x => `<tr class="trow" tabindex="0" data-isbn="${esc(x.isbn)}"><td><div class="t">${esc(x.title)}</div><div class="a">${esc(x.author || "—")} · ${esc(x.isbn)}</div>${S.f === "orders" && ORD.has(x.isbn) ? `<div class="a">Order ${esc(ordLine(x))}</div>` : ""}</td>
         <td class="num">${x.gr != null ? esc(x.gr) : "–"}</td><td class="num hide-sm">${x.spice != null ? esc(x.spice) : "–"}</td><td class="hide-sm a">${esc(x.genres.map(id => (gName.get(id) || {}).name).filter(Boolean).join(", "))}</td>
         <td class="num">${int(x.onHand)}${x.route ? ` <span class="a">+${int(x.route)}</span>` : ""}</td><td>${x.miss.length ? `<span class="miss">${esc(x.miss.join(", "))}</span>` : ""}</td></tr>`).join("")}</tbody></table>`
-      : `<p class="empty">${words.length ? "No books match." : S.f === "need" ? "Every book in stock or on order has its info." : "No books."}</p>`;
+      : `<p class="empty">${words.length ? "No books match." : S.f === "need" ? "Every book in stock or on order has its info." : S.f === "orders" ? "Every book on recent orders has its info." : "No books."}</p>`;
     $("more").innerHTML = list.length > S.shown ? `<button type="button" class="btn" id="moreBtn">Show ${int(Math.min(100, list.length - S.shown))} more</button>` : "";
   }
   function genrePicks(sel) {
