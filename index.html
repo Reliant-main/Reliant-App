@@ -626,7 +626,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
         ["Books sold", int(sold), last30.length ? `${(sold / last30.length).toFixed(1)} per show` : ""]
       ];
       const privNames = k.filter(x => x[3]).map(x => x[0]).join(" & ");
-      $("hKpis").innerHTML = (privNames ? `<button type="button" class="kpi privbox" data-reveal><span class="k">${esc(privNames)}</span><span class="v">• • • • •</span><span class="d">Hidden · <b>Show for 30 seconds</b></span></button>` : "")
+      $("hKpis").innerHTML = (privNames ? `<button type="button" class="kpi privbox" data-reveal><span class="k">${esc(privNames)}</span><span class="v">• • • • •</span><span class="d"><b>Unhide</b></span></button>` : "")
         + k.map(([a, b, c, p]) => `<div class="kpi${p ? " priv-tile" : ""}"><span class="k">${a}</span><span class="v">${b}</span><span class="d">${esc(c)}${p ? `<span class="cd"></span><button type="button" class="hide" data-hidenow>Hide</button>` : ""}</span></div>`).join("");
       $("hNote").textContent = "Shows in the last 30 days";
       const recent = [...shows].sort((a, b) => b.date.localeCompare(a.date) || b.name.localeCompare(a.name)).slice(0, 6);
