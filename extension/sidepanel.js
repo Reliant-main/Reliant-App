@@ -76,38 +76,55 @@ function drawStatus() {
   box.innerHTML = `${esc(head)}<span class="sub">${esc(showLine)}</span>`;
 }
 
-function drawAlerts() {
-  const sales = (data && data.sales) || [];
-  const out = [];
-  for (const s of sales) {
-    const p = payState(s);
-    if (dismissed[s.id]) continue;
-    if (p.failed && since(s.at) * 1000 < ALERT_KEEP_MS)
-      out.push(`<div class="alert bad"><span class="t"><b>#${esc(s.num ?? "?")} ${esc(s.user || "buyer")}</b> · ${money(s.price)} · payment didn't go through${plat === "TT" ? ". Put the book back or offer it again." : "."}</span><button class="small" data-ok="${s.id}">Got it</button></div>`);
-    else if (p.waiting) {
-      const w = since(s.at), over = w > PAY_WINDOW_S;
-      out.push(`<div class="alert warn"><span class="t"><b>#${esc(s.num ?? "?")} ${esc(s.user || "buyer")}</b> · ${money(s.price)} · ${over ? `still waiting after ${clock(w)}` : `waiting ${clock(w)} of about 5:00`}</span></div>`);
-    }
-  }
-  $("alertsBox").hidden = !out.length;
-  $("alerts").innerHTML = out.join("");
-}
+// Payment alerts now live in the sales themselves: a waiting sale shows its countdown on its own row,
+// and a sale whose payment didn't clear moves to the red list at the bottom (kept for the whole show).
+function drawAlerts() {}
 
+const HISTORY = 6;   // sales shown under the latest one
+const waitText = at => { const w = since(at); return w > PAY_WINDOW_S ? "Waiting " + clock(w) : "Waiting " + clock(w) + " / 5:00"; };
+function payChip(s, p) {
+  if (!p.waiting) return `<span class="chip ${p.cls}">${p.text}</span>`;
+  return `<span class="chip wait" data-wait="${esc(s.at)}">${waitText(s.at)}</span>`;
+}
+function printBtn(s, big) {
+  return `<button class="print" data-print="${s.id}" ${s.reprint ? "disabled" : ""} title="Print another chit for this sale">${s.reprint ? "Sent…" : "Print"}</button>`;
+}
+function saleRow(s) {
+  const p = payState(s);
+  const who = s.user ? esc(s.user) : `<span class="bad">Buyer not shown yet</span>`;
+  const books = s.books ? esc(s.books) : `<span class="dim">no book scanned yet</span>`;
+  return `<li class="${p.failed ? "cancel" : ""}" data-buyer="${s.buyer_id ?? ""}" title="Show this buyer's history">
+    ${printBtn(s)}
+    <span class="num ${s.num ? "" : "q"}">${s.num ? "#" + esc(s.num) : "?"}</span>
+    <span class="u">${who}</span>
+    <span class="right"><span class="price">${money(s.price)}</span>${payChip(s, p)}</span>
+    <span class="meta"><span class="when">${timeOf(s.at)}</span>${s.order ? `<span class="ord">Order ${esc(s.order)}</span>` : ""}</span>
+    <span class="meta">${chitState(s)} · ${books}</span>
+  </li>`;
+}
 function drawSales() {
-  const sales = (data && data.sales) || [];
-  $("listLbl").textContent = sales.length ? `Sales (newest first)` : "Sales";
-  $("sales").innerHTML = sales.length ? sales.map(s => {
-    const p = payState(s);
-    const who = s.user ? esc(s.user) : `<span class="bad">Buyer not shown yet</span>`;
-    const books = s.books ? esc(s.books) : `<span class="dim">no book scanned yet</span>`;
-    return `<li class="${p.failed ? "cancel" : ""}" data-buyer="${s.buyer_id ?? ""}" title="Show this buyer's history">
-      <span class="num ${s.num ? "" : "q"}">${s.num ? "#" + esc(s.num) : "?"}</span>
-      <span class="u">${who}</span>
-      <span class="right"><span class="price">${money(s.price)}</span><span class="chip ${p.cls}">${p.text}</span></span>
-      <span class="meta">${timeOf(s.at)} · ${chitState(s)} · ${books}</span>
-      <span style="grid-column:2/4" class="row"><button class="small" data-print="${s.id}" ${s.reprint ? "disabled" : ""}>${s.reprint ? "Sent to printer…" : "Print another chit"}</button></span>
-    </li>`;
-  }).join("") : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`;
+  const all = (data && data.sales) || [];
+  const ok = all.filter(s => !payState(s).failed), failed = all.filter(s => payState(s).failed);
+  const top = ok[0];
+  $("latestBox").hidden = !top;
+  if (top) {
+    const p = payState(top);
+    $("latest").innerHTML = `<div class="latest" data-buyer="${top.buyer_id ?? ""}" title="Show this buyer's history">
+      ${printBtn(top, true)}
+      <span class="bn">${top.num ? "#" + esc(top.num) : "?"}</span>
+      <span class="u">${top.user ? esc(top.user) : '<span class="bad">Buyer not shown yet</span>'}</span>
+      <span class="right"><span class="price">${money(top.price)}</span>${payChip(top, p)}</span>
+      <span class="meta"><span class="when">${timeOf(top.at)}</span>${top.order ? `<span class="ord">Order ${esc(top.order)}</span>` : ""} · ${chitState(top)}</span>
+      <span class="meta">${top.books ? esc(top.books) : '<span class="dim">no book scanned yet</span>'}</span>
+    </div>`;
+  }
+  const rest = ok.slice(1, 1 + HISTORY);
+  $("listLbl").hidden = !rest.length;
+  $("listLbl").textContent = ok.length > 1 + HISTORY ? `Before that (last ${HISTORY} of ${ok.length - 1})` : "Before that";
+  $("sales").innerHTML = rest.map(saleRow).join("") || (top ? "" : `<li class="empty" style="display:block;cursor:default">No sales yet for this show.</li>`);
+  $("failBox").hidden = !failed.length;
+  $("failLbl").textContent = `Payments that didn't clear (${failed.length})`;
+  $("fails").innerHTML = failed.map(saleRow).join("");
 }
 
 function drawBuyer() {
@@ -149,7 +166,7 @@ function drawPrintLine() {
 function chitState(s) {
   const local = pstat && pstat.prints && pstat.prints[s.id];
   if (local && !local.ok) return `<span class="pr bad" title="${esc(local.error || "")}">Chit didn't print</span>`;
-  if (s.printed || (local && local.ok)) return `<span class="pr ok">Chit printed ✓</span>`;
+  if (s.printed || (local && local.ok)) return `<span class="pr ok">Printed ✓</span>`;
   if (since(s.at) < 20) return `<span class="pr wait">Printing…</span>`;
   return `<span class="pr wait">No chit yet</span>`;
 }
@@ -190,7 +207,7 @@ async function openBuyer(id) {
 }
 
 // ---- actions ----
-$("sales").addEventListener("click", async e => {
+async function onListClick(e) {
   const pb = e.target.closest("button[data-print]");
   if (pb) {
     e.stopPropagation();
@@ -201,24 +218,20 @@ $("sales").addEventListener("click", async e => {
         // this computer prints: print it right here
         const r = await chrome.runtime.sendMessage({ type: "printAgain", platform: plat, sale: { id: s.id, num: s.num, user: s.user, price: s.price, at: s.at } });
         if (!r || !r.ok) throw new Error((r && r.error) || "didn't print");
-        pb.textContent = "Printed ✓"; setTimeout(() => { pb.disabled = false; pb.textContent = "Print another chit"; }, 2500);
+        pb.textContent = "Printed ✓"; setTimeout(() => { pb.disabled = false; pb.textContent = "Print"; }, 2500);
       } else {
-        await api({ type: "reprint", sale_id: +pb.dataset.print }); pb.textContent = "Sent to the backup printer…";
+        await api({ type: "reprint", sale_id: +pb.dataset.print }); pb.textContent = "Sent";
       }
       setTimeout(poll, 500);
-    } catch (err) { pb.disabled = false; pb.textContent = "Didn't print — try again"; refreshPrinter(true); }
+    } catch (err) { pb.disabled = false; pb.textContent = "Retry"; refreshPrinter(true); }
     return;
   }
-  const li = e.target.closest("li[data-buyer]");
+  const li = e.target.closest("[data-buyer]");
   if (li && li.dataset.buyer) openBuyer(li.dataset.buyer);
-});
+}
+["latest", "sales", "fails"].forEach(id => $(id).addEventListener("click", onListClick));
 $("buyerBox").addEventListener("click", e => { if (e.target.id === "back") { buyerView = null; drawAll(); } });
-$("alerts").addEventListener("click", async e => {
-  const b = e.target.closest("button[data-ok]"); if (!b) return;
-  dismissed[b.dataset.ok] = Date.now();
-  await chrome.storage.session.set({ dismissed }).catch(() => {});
-  drawAlerts();
-});
+
 $("plat").onchange = async () => {
   plat = $("plat").value; data = null; buyerView = null; failedSeen = null; readerWasBad = false;
   await chrome.storage.local.set({ panelPlat: plat }); drawAll(); poll();
@@ -281,6 +294,9 @@ $("testChit").onclick = async () => {
   drawSound(); drawMode(); drawSettings(); drawAll();
   poll();
   setInterval(poll, POLL_MS);
-  setInterval(() => { if (data) { drawStatus(); drawAlerts(); } }, 1000);   // keeps the countdowns moving
+  setInterval(() => {                    // keeps the countdowns moving without redrawing the buttons
+    if (!data) return; drawStatus();
+    document.querySelectorAll("[data-wait]").forEach(c => { c.textContent = waitText(c.dataset.wait); });
+  }, 1000);   // keeps the countdowns moving
   document.addEventListener("visibilitychange", poll);
 })();
