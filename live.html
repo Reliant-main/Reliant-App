@@ -518,6 +518,20 @@ body:not(.mode-display) .tvgrid { display: none !important; }
 .tvcard .bk + .bk { border-top: 1px dashed var(--rule); padding-top: 1vh; }
 .tvcard .bk { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; gap: 1.1vh; min-height: 0; }
 .tvcard.pair .tt { -webkit-line-clamp: 2; font-size: clamp(14px, calc(var(--tts, 2.5vw) * .72), 44px); }
+/* Doubles (two books in one card): compact so each half shows genre, title, author and scores.
+   --pz is shrunk per card by fitTvPairs() until both halves fit; then the series line, then genre tags, are dropped if still needed. */
+.tvcard.pair { gap: .5vh; padding: 1.3vh 1.3vw; }
+.tvcard.pair .bk { justify-content: flex-start; gap: .45vh; overflow: hidden; }
+.tvcard.pair .bk + .bk { padding-top: .7vh; }
+.tvcard.pair .tg { flex-wrap: nowrap; font-size: clamp(9px, calc(var(--tgs, 1.25vw) * .8 * var(--pz, 1)), 22px); }
+.tvcard.pair .tt { font-size: clamp(11px, calc(var(--tts, 2.5vw) * .6 * var(--pz, 1)), 40px); line-height: 1.04; }
+.tvcard.pair .sr { font-size: clamp(9px, calc(var(--srs, 1.6vw) * .72 * var(--pz, 1)), 26px); }
+.tvcard.pair .au { font-size: clamp(10px, calc(var(--aus, 1.7vw) * .82 * var(--pz, 1)), 32px); }
+.tvcard.pair .sc { margin-top: 0; gap: .4vh 1.2vw; }
+.tvcard.pair .grs { font-size: clamp(11px, calc(var(--grs, 2.2vw) * .72 * var(--pz, 1)), 40px); }
+.tvcard.pair .spc svg { width: clamp(8px, calc(var(--sps, 1.6vw) * .8 * var(--pz, 1)), 30px); }
+.tvcard.pair .tg span:nth-child(n+3) { display: none; }   /* first two genres only, so they aren't cut off */
+.tvcard.pair.tight .sr, .tvcard.pair.tighter .tg { display: none; }
 .tvcard .sc { margin-top: .6vh; display: flex; flex-wrap: wrap; align-items: center; gap: .6vh 1.6vw; }
 .tvcard .grs { font: 600 clamp(14px, var(--grs, 2.2vw), 52px) var(--f-mono); color: var(--paper); white-space: nowrap; }
 .tvcard .grs b { color: var(--gilt); font-weight: 400; margin-right: .25em; }
@@ -2984,8 +2998,22 @@ body.mode-display #btnHome2 { display: none !important; }
         return `<div class="bk">${gs.length ? `<div class="tg">${gs.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}<div class="tt">${esc(b.title)}</div>${b.sno ? `<div class="sr">${b.sname ? `<span class="sn">${esc(b.sname)}</span>` : ""}<b class="no">${esc(b.sno)}</b></div>` : b.series ? `<div class="sr"><span class="sn">${esc(b.series)}</span></div>` : ""}${b.author ? `<div class="au">by ${esc(b.author)}</div>` : ""}${grs || b.spice ? `<div class="sc">${grs}${tvSpice(b.spice)}</div>` : ""}${tps.length ? `<div class="tp">${tps.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${b.blurb ? `<p class="bl">${esc(b.blurb)}</p>` : ""}</div>`;
       };
       return `<div class="tvcard${bks.length > 1 ? " pair" : ""}"><span class="ln">${l.n}</span>${bks.map(one).join("")}</div>`;
-    }).join("");
+    }).join("");    fitTvPairs();
   }
+  // Doubles: shrink each two-book card's text until both books fit (title, author, scores stay readable).
+  function fitTvPairs() {
+    requestAnimationFrame(() => {
+      document.querySelectorAll("#tvGrid .tvcard.pair").forEach(card => {
+        card.classList.remove("tight", "tighter"); card.style.removeProperty("--pz");
+        const over = () => [...card.querySelectorAll(".bk")].some(b => b.scrollHeight > b.clientHeight + 1);
+        let z = 1;
+        while (over() && z > .55) { z = Math.round((z - .05) * 100) / 100; card.style.setProperty("--pz", z); }
+        if (over()) card.classList.add("tight");
+        if (over()) card.classList.add("tighter");
+      });
+    });
+  }
+  addEventListener("resize", () => { if (document.body.classList.contains("tvGridOn")) fitTvPairs(); });
   function bootDisplay() {
     document.body.classList.add("mode-display");
     let gotState = false;
