@@ -369,11 +369,11 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
 
   // ================================================================ store purchase (receipt entry)
   let SP = null;
-  const spBlank = () => ({ store: "OL", location: "", date: todayISO(), notes: "", receipts: [{ subtotal: "", tax: "", file: null }], lines: [{ isbn: "", title: "", qty: 1, price: "", front: "" }], msg: "" });
+  const spBlank = () => ({ store: "OL", location: "", date: todayISO(), notes: "", noTax: false, receipts: [{ subtotal: "", tax: "", file: null }], lines: [{ isbn: "", title: "", qty: 1, price: "", front: "" }], msg: "" });
   const spFB = () => !!SP && String(SP.store).toUpperCase() === "FB";
   const spFrontOk = l => { const f = String(l.front ?? "").trim(); return f !== "" && /^\d+$/.test(f) && +f <= (+l.qty || 0); };
   function spTotals() {
-    const sub = SP.receipts.reduce((a, r) => a + (numv(r.subtotal) || 0), 0), tax = SP.receipts.reduce((a, r) => a + (numv(r.tax) || 0), 0);
+    const sub = SP.receipts.reduce((a, r) => a + (numv(r.subtotal) || 0), 0), tax = SP.noTax ? 0 : SP.receipts.reduce((a, r) => a + (numv(r.tax) || 0), 0);
     const lines = SP.lines.reduce((a, l) => a + (+l.qty || 0) * (numv(l.price) || 0), 0);
     return { sub, tax, lines, rate: sub > 0 ? tax / sub : 0, gap: Math.round((lines - sub) * 100) / 100 };
   }
@@ -387,10 +387,11 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
         <label class="f">Store<select data-sp="store">${sups.map(c => `<option value="${esc(c)}"${c === SP.store ? " selected" : ""}>${esc(SUPNAME(c))}</option>`).join("")}</select></label>
         <label class="f">Location (optional)<input data-sp="location" value="${esc(SP.location)}" placeholder="e.g. Wichita West"></label>
         <label class="f">Purchase date<input type="date" data-sp="date" value="${esc(SP.date)}" max="${todayISO()}"></label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px;align-self:end;padding-bottom:8px"><input type="checkbox" data-sp="noTax"${SP.noTax ? " checked" : ""}> No tax paid</label>
       </div>
-      <div><table><thead><tr><th>Receipt</th><th>Subtotal</th><th>Tax</th><th>Photo (optional)</th><th></th></tr></thead><tbody>${
+      <div><table><thead><tr><th>Receipt</th><th>Subtotal</th>${SP.noTax ? "" : "<th>Tax</th>"}<th>Photo (optional)</th><th></th></tr></thead><tbody>${
         SP.receipts.map((r, i) => `<tr><td>${i + 1}</td><td><input data-r="${i}" data-k="subtotal" inputmode="decimal" value="${esc(r.subtotal)}" style="width:110px" placeholder="0.00"></td>
-          <td><input data-r="${i}" data-k="tax" inputmode="decimal" value="${esc(r.tax)}" style="width:90px" placeholder="0.00"></td>
+          ${SP.noTax ? "" : `<td><input data-r="${i}" data-k="tax" inputmode="decimal" value="${esc(r.tax)}" style="width:90px" placeholder="0.00"></td>`}
           <td><input type="file" accept="image/*,.pdf" data-rf="${i}">${r.file ? `<div class="a">${esc(r.file.name)}</div>` : ""}</td>
           <td>${SP.receipts.length > 1 ? `<button class="x" type="button" data-rx="${i}" title="Remove this receipt">✕</button>` : ""}</td></tr>`).join("")}</tbody></table>
         <button class="btn" type="button" data-add="r" style="margin-top:6px">+ Another receipt</button></div>
@@ -423,7 +424,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     });
     $("spChecks").innerHTML = `<li>${matches ? `<span class="ok">✓</span> Books add up to the receipt subtotal${SP.receipts.length > 1 ? "s" : ""}: ${money(T.sub)}.` : `<span class="no">✕</span> Books add up to ${money(T.lines)}; receipt subtotal${SP.receipts.length > 1 ? "s add" : " adds"} up to ${money(T.sub)}.`}</li>
       ${spFB() ? (() => { const miss = okLines.filter(l => !spFrontOk(l)).length; return `<li>${miss ? `<span class="no">✕</span> Enter the front-end number for ${miss} title${miss === 1 ? "" : "s"} (0 if none, no more than the qty).` : `<span class="ok">✓</span> Front end: ${int(okLines.reduce((a, l) => a + +l.front, 0))} of ${int(okLines.reduce((a, l) => a + +l.qty, 0))} books go on the shelf; the rest stay with the back end.`}</li>`; })() : ""}
-      <li><span class="ok">✓</span> Tax ${money(T.tax)} (${(T.rate * 100).toFixed(2)}%) goes into each book's cost. Saved as received on ${SP.date ? dfmt(SP.date) : "–"}.</li>`;
+      <li><span class="ok">✓</span> ${SP.noTax ? "No tax paid: each book's cost is its price." : `Tax ${money(T.tax)} (${(T.rate * 100).toFixed(2)}%) goes into each book's cost.`} Saved as received on ${SP.date ? dfmt(SP.date) : "–"}.</li>`;
     $("spSave").disabled = !(matches && okLines.length && SP.date && (!spFB() || okLines.every(spFrontOk)));
   }
   $("spToggle").onclick = async () => {
@@ -432,7 +433,8 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     SP = spBlank(); if (!(D && D.suppliers && D.suppliers.OL)) SP.store = Object.keys((D && D.suppliers) || { OTHER: 1 })[0]; drawSP();
   };
   function spSet(t) {
-    if (t.dataset.sp) SP[t.dataset.sp] = t.value;
+    if (t.dataset.sp === "noTax") SP.noTax = t.checked;
+    else if (t.dataset.sp) SP[t.dataset.sp] = t.value;
     else if (t.dataset.r) SP.receipts[+t.dataset.r][t.dataset.k] = t.value;
     else if (t.dataset.l) SP.lines[+t.dataset.l][t.dataset.k] = t.value;
     else return false;
@@ -443,7 +445,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     const t = e.target; if (!SP) return;
     if (t.dataset.rf) { SP.receipts[+t.dataset.rf].file = t.files[0] || null; return; }
     spSet(t);
-    if (t.dataset.sp === "store") { drawSP(); return; }   // First Book adds the Front end column
+    if (t.dataset.sp === "store" || t.dataset.sp === "noTax") { drawSP(); return; }   // First Book adds the Front end column
     if (t.dataset.l && t.dataset.k === "isbn") {   // look the ISBN up and fill the title in place
       const l = SP.lines[+t.dataset.l], k = isbnOk(l.isbn) ? key13(l.isbn) : "", h = k && BOOKS && BOOKS.get(k);
       l.known = !!h;
@@ -461,7 +463,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
       b.disabled = true; b.textContent = "Saving…";
       const lines = SP.lines.filter(l => (l.isbn || l.title) && +l.qty > 0).map(l => ({ isbn: isbnOk(l.isbn) ? key13(l.isbn) : l.isbn, house: !isbnOk(l.isbn), title: l.title, qty: +l.qty, price: numv(l.price), ...(spFB() ? { front: +l.front } : {}) }));
       const p = { store_code: SP.store, store_name: SUPNAME(SP.store), location: SP.location, date: SP.date, notes: SP.notes,
-        receipts: SP.receipts.map((r, i) => ({ seq: i + 1, subtotal: numv(r.subtotal) || 0, tax: numv(r.tax) || 0 })), lines };
+        receipts: SP.receipts.map((r, i) => ({ seq: i + 1, subtotal: numv(r.subtotal) || 0, tax: SP.noTax ? 0 : (numv(r.tax) || 0) })), lines };
       const { data, error } = await sb().rpc("store_purchase_create", { p });
       if (error) { SP.msg = bad(errMsg(error)); drawSP(); return; }
       const errs = [];
