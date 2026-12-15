@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { run, inputsFor } from "./engine.ts";
+const P = (id: number, have: string[] = []) => ({ id: `gid://shopify/Product/${id}`, title: "Book " + id, tags: ["book", "Good", "Fiction - Mystery"],
+  descriptionHtml: "x<br>Condition: Good<br>Author/Artist:Robb, J. D.<br>Binding: Hardcover<br>", variants: { nodes: [{ sku: `X${id}_ns`, barcodes: { nodes: [{ value: "0399155481" }] } }] },
+  metafields: { nodes: have.map((key) => ({ key, value: key === "genre" ? "Fiction" : "kept" })) } });
+function shop(n: number, o: { have?: Record<number, string[]>; bad?: number } = {}) {
+  const calls: any[] = [], all = Array.from({ length: n }, (_, i) => P(i + 1, o.have?.[i + 1]));
+  const gql = async (q: string, v: any) => {
+    if (q.startsWith("query")) return { products: { nodes: all.filter((p) => +p.id.split("/").pop()! > parseInt(v.q.slice(4))).slice(0, v.n) } };
+    calls.push({ q, m: v.m }); const bad = v.m.some((m: any) => m.ownerId.endsWith("/" + o.bad));
+    return { metafieldsSet: { userErrors: bad ? [{ message: "stale" }] : [] } };
+  };
+  const saved: any[] = [];
+  return { calls, saved, deps: { gql, store: { save: async (i: any, s: any) => void saved.push({ i, s }) }, lookup: async () => null, timeLeft: () => true, now: () => Date.UTC(2026, 11, 15) } };
+}
+test("off and preview never write", async () => {
+  for (const mode of ["off", "preview"] as const) { const s = shop(10); const r = await run({ mode, last_id: 0, remaining: null }, s.deps); assert.equal(s.calls.length, 0); assert.equal(r.seen, mode === "off" ? 0 : 10); }
+});
+test("write touches only book fields on products, within Shopify's limit", async () => {
+  const s = shop(95); const r = await run({ mode: "write", last_id: 0, remaining: null }, s.deps);
+  assert.equal(r.filled, 95); assert.equal(r.last_id, 95);
+  for (const c of s.calls) { assert.ok(c.q.includes("metafieldsSet") && c.m.length <= 25);
+    for (const m of c.m) { assert.equal(m.namespace, "book"); assert.match(m.ownerId, /Product\/\d+$/); assert.equal(m.compareDigest, null); assert.ok(["author", "genre", "subgenre", "format", "condition", "isbn"].includes(m.key)); } }
+});
+test("filled fields are left alone", async () => {
+  const s = shop(1, { have: { 1: ["author", "genre"] } }); await run({ mode: "write", last_id: 0, remaining: null }, s.deps);
+  assert.deepEqual(s.calls[0].m.map((m: any) => m.key), ["subgenre", "format", "condition", "isbn"]);
+});
+test("a batch limit stops it, and one bad listing doesn't block the rest", async () => {
+  const s = shop(200, { bad: 3 }); const r = await run({ mode: "write", last_id: 0, remaining: 50 }, s.deps);
+  assert.equal(r.seen, 50); assert.equal(r.remaining, 0); assert.equal(r.skipped, 1); assert.equal(r.filled, 49);
+});
+test("no subgenre where a different genre was already set", async () => {
+  const s = shop(1, { have: { 1: ["genre"] } }); const g = s.deps.gql;
+  s.deps.gql = async (q: string, v: any) => { const r: any = await g(q, v); if (q.startsWith("query")) { assert.match(v.q, /created_at:<'2026-12-14T23:45/); r.products.nodes.forEach((p: any) => p.metafields.nodes[0].value = "History"); } return r; };
+  await run({ mode: "write", last_id: 0, remaining: null }, s.deps);
+  assert.ok(!s.calls[0].m.some((m: any) => m.key === "subgenre" || m.key === "genre"));
+});
+test("refuses anything that isn't a product", () => assert.throws(() => inputsFor("gid://shopify/ProductVariant/1", { genre: "Fiction" }, new Set())));
