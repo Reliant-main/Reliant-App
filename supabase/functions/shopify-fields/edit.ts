@@ -1,11 +1,12 @@
 // Checks a correction typed on the Shopify listings to check page before it goes to Shopify.
-// Only author, genre and subgenre can be changed there, and blanks are left alone (never erased).
+// Only author, genre and subgenre can be changed there. Blanks are left alone, except that saving a genre
+// with no subgenre clears the old subgenre, so "Romance" can't stay behind on a travel book.
 import { GENRES } from "./rules.ts";
 export const FICTION = ["Mystery", "Thriller & Suspense", "Romance", "Paranormal Romance", "Historical Fiction", "Science Fiction", "Fantasy", "Action & Adventure", "Inspirational Fiction", "Westerns", "Classics", "Graphic Novels"];
 const AGES = ["Ages 0-2", "Ages 2-4", "Ages 5-6", "Ages 6-7", "Ages 7-8", "Ages 8-11"], TEEN = ["Ages 12-14", "Ages 15-18"];
 export const subgenresFor = (g: string) => g === "Fiction" ? FICTION : g === "Children's Books" ? AGES : g === "Teen & Young Adult" ? TEEN : g === "History" ? ["United States"] : [];
 
-export function checkEdit(b: any): { id: number; inputs: object[] } | { error: string } {
+export function checkEdit(b: any): { id: number; inputs: object[]; clearSubgenre: boolean } | { error: string } {
   const id = Number(b?.product_id); if (!Number.isSafeInteger(id) || id <= 0) return { error: "That listing number isn't right." };
   const text = (v: unknown) => typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
   if (b.author != null && !Array.isArray(b.author)) return { error: "The author list isn't right." };
@@ -17,5 +18,5 @@ export function checkEdit(b: any): { id: number; inputs: object[] } | { error: s
   if (author.length) add("author", "list.single_line_text_field", JSON.stringify(author));
   if (genre) add("genre", "single_line_text_field", genre);
   if (subgenre) add("subgenre", "single_line_text_field", subgenre);
-  return inputs.length ? { id, inputs } : { error: "Fill in an author or a genre first." };
+  return inputs.length ? { id, inputs, clearSubgenre: !!genre && !subgenre } : { error: "Fill in an author or a genre first." };
 }

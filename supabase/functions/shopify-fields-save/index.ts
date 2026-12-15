@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
     if (found.product) {
       const r = await gql("mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { userErrors { message } } }", { m: c.inputs });
       const e = r.metafieldsSet.userErrors?.[0]; if (e) return json({ error: "Shopify didn't accept it: " + e.message }, 400);
+      if (c.clearSubgenre) await gql("mutation($m: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $m) { userErrors { message } } }", { m: [{ ownerId: `gid://shopify/Product/${c.id}`, namespace: "book", key: "subgenre" }] });
     }
     const { error } = await me.from("shopify_fields_items").delete().eq("product_id", c.id);
     if (error) return json({ ok: true, warning: "Saved to Shopify, but it's still on this list: " + error.message });
