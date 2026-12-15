@@ -1,0 +1,75 @@
+// The loop: read a page of listings, work out the fields, and fill only the blanks.
+// WHAT IT MAY WRITE: metafieldsSet, on a product, in the "book" namespace, for the keys below. There is no other
+// write in this program, so CashMonkey's SKU, barcode, quantity, price, title, description and tags can't be changed by it.
+import { plan, finish, type Fields, type Listing, type Outcome } from "./rules.ts";
+
+export const KEYS = ["author", "genre", "subgenre", "format", "condition", "isbn"] as const;
+const LIST = "list.single_line_text_field", TEXT = "single_line_text_field";
+const READ = `query($after: String, $q: String, $n: Int!) { products(first: $n, after: $after, sortKey: ID, query: $q) { nodes {
+  id title descriptionHtml tags variants(first: 1) { nodes { sku barcodes(first: 3) { nodes { value } } } }
+  metafields(first: 20, namespace: "book") { nodes { key value } } } } }`;
+const WRITE = `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { metafields { key } userErrors { field message code } } }`;
+
+export type Gql = (query: string, variables: object) => Promise<any>;
+export type Found = { authors: string[]; categories: string[] } | null;
+export type Item = { product_id: number; title: string; sku: string; status: "preview" | "review"; proposed: Fields; reasons: string[] };
+export type State = { mode: "off" | "preview" | "write"; last_id: number; remaining: number | null };
+export type Store = { save(items: Item[], s: { last_id: number; seen: number; filled: number; skipped: number; remaining: number | null }): Promise<void> };
+export type Deps = { gql: Gql; store: Store; lookup(isbn: string): Promise<Found>; timeLeft(): boolean; now(): number };
+
+type Input = { ownerId: string; namespace: "book"; key: string; type: string; value: string; compareDigest: null };
+export function inputsFor(id: string, f: Fields, have: Set<string>): Input[] {
+  if (!/^gid:\/\/shopify\/Product\/\d+$/.test(id)) throw new Error("Not a product: " + id);
+  const out: Input[] = [];
+  for (const key of KEYS) {
+    const v = f[key]; if (v == null || v.length === 0 || have.has(key)) continue;
+    // compareDigest null = Shopify refuses the write if the field was filled by anyone in the meantime.
+    out.push({ ownerId: id, namespace: "book", key, type: key === "author" ? LIST : TEXT, value: Array.isArray(v) ? JSON.stringify(v) : v, compareDigest: null });
+  }
+  return out;
+}
+async function write(gql: Gql, groups: Input[][]): Promise<{ filled: number; skipped: number }> {
+  let filled = 0, skipped = 0;
+  const send = async (g: Input[][]) => ((await gql(WRITE, { m: g.flat() })).metafieldsSet.userErrors ?? []) as { message: string }[];
+  for (let i = 0; i < groups.length; i += 4) {                    // 4 listings x 6 fields = 24; Shopify's limit is 25 a call
+    const g = groups.slice(i, i + 4);
+    if (!(await send(g)).length) { filled += g.length; continue; }
+    for (const one of g) (await send([one])).length ? skipped++ : filled++;   // one bad listing must not hold back the others
+  }
+  return { filled, skipped };
+}
+const num = (gid: string) => Number(gid.split("/").pop());
+
+export async function run(s: State, d: Deps): Promise<State & { seen: number; filled: number; skipped: number }> {
+  let { last_id, remaining } = s; let seen = 0, filled = 0, skipped = 0;
+  while (s.mode !== "off" && d.timeLeft() && (remaining === null || remaining > 0)) {
+    const n = Math.min(40, remaining ?? 40);
+    // CashMonkey creates a listing and then keeps adding to it for a few seconds, so anything under 15 minutes old waits.
+    const before = new Date(d.now() - 15 * 60_000).toISOString();
+    const nodes: any[] = (await d.gql(READ, { after: null, q: `id:>${last_id} AND created_at:<'${before}'`, n })).products.nodes;
+    if (!nodes.length) break;
+    const items: Item[] = [], groups: Input[][] = []; let upTo = last_id, count = 0;
+    for (const p of nodes) {
+      if (count && !d.timeLeft()) break;
+      const v = p.variants.nodes[0] ?? {};
+      const l: Listing = { id: p.id, title: p.title, descriptionHtml: p.descriptionHtml ?? "", tags: p.tags, sku: v.sku ?? "", barcodes: (v.barcodes?.nodes ?? []).map((b: any) => b.value) };
+      const have = new Set<string>(p.metafields.nodes.map((m: any) => m.key));
+      let o: Outcome = plan(l);
+      o.lookup = o.lookup.filter((k) => !have.has(k));
+      if (o.lookup.length) o = finish(o, o.fields.isbn ? await d.lookup(o.fields.isbn) : null);
+      // Where the genre was already filled in differently, our subgenre may not belong to it.
+      const was = p.metafields.nodes.find((m: any) => m.key === "genre")?.value;
+      if (was && was !== o.fields.genre) delete o.fields.subgenre;
+      const inputs = inputsFor(p.id, o.fields, have);
+      if (inputs.length) groups.push(inputs);
+      const row = { product_id: num(p.id), title: p.title, sku: l.sku, proposed: o.fields, reasons: o.review };
+      if (s.mode === "preview") items.push({ ...row, status: "preview" }); else if (o.review.length) items.push({ ...row, status: "review" });
+      upTo = num(p.id); count++;
+    }
+    const w = s.mode === "write" ? await write(d.gql, groups) : { filled: 0, skipped: 0 };
+    last_id = upTo; if (remaining !== null) remaining -= count;
+    seen += count; filled += w.filled; skipped += w.skipped;
+    await d.store.save(items, { last_id, seen: count, filled: w.filled, skipped: w.skipped, remaining });   // saved after each page, so a stop loses nothing
+  }
+  return { ...s, last_id, remaining, seen, filled, skipped };
+}

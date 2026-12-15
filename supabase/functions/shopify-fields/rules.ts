@@ -1,0 +1,194 @@
+// Shopify book fields: the cleanup rules, with no network or database in them so they can be tested alone.
+// The owner's rules are in the project doc plans/shopify-book-fields-rules.md.
+// Everything here only READS a listing. What may be written is limited in index.ts.
+
+export type Listing = { id: string; title: string; descriptionHtml: string; tags: string[]; sku: string; barcodes: string[] };
+export type Fields = { author?: string[]; genre?: string; subgenre?: string; format?: string; condition?: string; isbn?: string };
+export type Outcome = { fields: Fields; lookup: string[]; review: string[]; fallbackAuthor?: string };
+
+const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+export const decode = (s: string) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) =>
+  e[0] === "#" ? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e.toLowerCase()] ?? m);
+
+// CashMonkey ends each description with lines such as "<br>Author/Artist:Kubler, Annie<br>". The last match is the real one.
+export function line(html: string, label: string): string {
+  let out = "";
+  for (const part of html.split(/<br\s*\/?>/i)) {
+    const t = decode(part.replace(/<[^>]+>/g, "")).trim();
+    if (t.toLowerCase().startsWith(label.toLowerCase() + ":")) out = t.slice(label.length + 1).trim();
+  }
+  return out;
+}
+
+export function validIsbn(raw: string): string {
+  const s = (raw || "").replace(/[\s-]/g, "").toUpperCase();
+  if (/^\d{9}[\dX]$/.test(s)) return [...s].reduce((t, c, i) => t + (c === "X" ? 10 : +c) * (10 - i), 0) % 11 ? "" : s;
+  if (/^97[89]\d{10}$/.test(s)) return [...s].reduce((t, c, i) => t + +c * (i % 2 ? 3 : 1), 0) % 10 ? "" : s;
+  return "";
+}
+export function isbnOf(l: Listing): string {
+  for (const b of l.barcodes) { const v = validIsbn(b); if (v) return v; }
+  return validIsbn((l.sku.match(/^RDV\.([^.]+)\./) ?? [])[1] ?? "");
+}
+
+const FORMATS: Record<string, string> = {
+  "hardcover": "Hardcover", "paperback": "Paperback", "mass market paperback": "Mass Market Paperback", "board book": "Board Book",
+  "spiral bound": "Spiral-bound", "library binding": "Library Binding", "audio cd": "Audio CD", "dvd": "DVD", "calendar": "Calendar", "unknown binding": "",
+};
+const flat = (s: string) => s.toLowerCase().replace(/[-_\s]+/g, " ").trim();
+export const formatOf = (binding: string) => { const k = flat(binding); return !k ? "" : k in FORMATS ? FORMATS[k] : "Other"; };
+const CONDITIONS = ["New", "Like New", "Very Good", "Good", "Acceptable"];
+export const conditionOf = (c: string) => CONDITIONS.find((x) => flat(x) === flat(c)) ?? "";
+
+// ---- Genre -------------------------------------------------------------------------------------------------------
+export const GENRES = ["Fiction", "Children's Books", "Teen & Young Adult", "Comics & Graphic Novels", "Christian Books & Bibles", "Religion & Spirituality",
+  "Biographies & Memoirs", "History", "Business & Money", "Politics & Current Events", "Self-Help", "Health & Wellness", "Parenting & Family", "Cookbooks & Food",
+  "Science & Nature", "Education & Reference", "Art, Music & Photography", "Crafts, Hobbies & Home", "Sports & Outdoors", "Travel", "Humor & Entertainment", "Computers & Technology"];
+const MAP: Record<string, string> = {
+  "Politics & Culture": "Politics & Current Events", "Parenting & Relationships": "Parenting & Family", "Cookbooks": "Cookbooks & Food",
+  "Education & Teaching": "Education & Reference", "Reference": "Education & Reference", "Foreign Language": "Education & Reference", "STEM": "Science & Nature",
+  "Art & Photography": "Art, Music & Photography", "Crafts- Hobbies & Home": "Crafts, Hobbies & Home", "History- United States": "History",
+};
+const SUB: Record<string, string> = { "ThrillerSuspense": "Thriller & Suspense", "Sci Fi": "Science Fiction", "Inspirational": "Inspirational Fiction", "Historical": "Historical Fiction", "Adventure": "Action & Adventure" };
+export function genreTag(tag: string): { genre: string; subgenre: string } | null {
+  let m;
+  if ((m = tag.match(/^Fiction - (.+)$/))) return { genre: "Fiction", subgenre: /^General\b/.test(m[1]) ? "" : SUB[m[1]] ?? m[1] };
+  if ((m = tag.match(/^(Children's|Teen) - /))) {
+    const age = tag.match(/Age (\d+-\d+)/);
+    return { genre: m[1] === "Teen" ? "Teen & Young Adult" : "Children's Books", subgenre: age ? "Ages " + age[1] : "" };
+  }
+  if (tag === "Children's Books - General") return { genre: "Children's Books", subgenre: "" };
+  if (tag === "History- United States") return { genre: "History", subgenre: "United States" };
+  if (tag in MAP) return { genre: MAP[tag], subgenre: "" };
+  return GENRES.includes(tag) ? { genre: tag, subgenre: "" } : null;
+}
+// Clear mistakes only. Anything changed here is also put on the review list.
+function correct(g: string, title: string): string {
+  const kids = g === "Children's Books" || g === "Teen & Young Adult";
+  if (kids || g === "Fiction") return g;
+  if (/:\s*a novel\b|\(a novel\)/i.test(title)) return g === "Christian Books & Bibles" ? g : "Fiction";
+  if (g === "Health & Wellness" && /\b(cookbook|recipes?|desserts)\b/i.test(title)) return "Cookbooks & Food";
+  if (g === "Humor & Entertainment" && /\b(guitar|piano|songbook|sheet music|recorder method|ukulele)\b/i.test(title)) return "Art, Music & Photography";
+  if (g !== "Christian Books & Bibles" && g !== "Religion & Spirituality" && /\b(devotional|bible study)\b/i.test(title)) return "Christian Books & Bibles";
+  return g;
+}
+// For books CashMonkey sent with no category, where the title itself says what it is.
+function fromTitle(title: string): { genre: string; subgenre: string } | null {
+  if (/\b(harlequin|silhouette|love inspired)\b/i.test(title)) return { genre: "Fiction", subgenre: "Romance" };
+  if (/\broad atlas(es)?\b|\btravel guide\b/i.test(title)) return { genre: "Travel", subgenre: "" };
+  return null;
+}
+// Categories from Google Books / Open Library, for books CashMonkey sent with no category. First rule that fits wins.
+const OUTSIDE: [RegExp, string][] = [
+  [/juvenile|children'?s|picture books/i, "Children's Books"], [/young adult/i, "Teen & Young Adult"], [/comics|graphic novels/i, "Comics & Graphic Novels"],
+  [/christian|bible|jesus|church|theolog/i, "Christian Books & Bibles"], [/religio|spiritual|islam|buddh|juda/i, "Religion & Spirituality"],
+  [/cook(ing|ery|book)|recipes/i, "Cookbooks & Food"], [/biograph|autobiograph|memoir/i, "Biographies & Memoirs"], [/self-help/i, "Self-Help"],
+  [/fiction/i, "Fiction"], [/business|economics|finance|marketing|management|investment|investing|retirement|accounting/i, "Business & Money"], [/computers?|technology/i, "Computers & Technology"],
+  [/health|medical|medicine|fitness|hygiene|diet|nutrition|disease/i, "Health & Wellness"], [/family|parenting/i, "Parenting & Family"], [/politic/i, "Politics & Current Events"],
+  [/sports|recreation/i, "Sports & Outdoors"], [/travel/i, "Travel"], [/music|photograph|^art\b|architecture/i, "Art, Music & Photography"],
+  [/crafts|hobbies|gardening|house|pets/i, "Crafts, Hobbies & Home"], [/science|nature|mathematics/i, "Science & Nature"], [/histor/i, "History"],
+  [/education|study aids|foreign language|language arts|reference|dictionar/i, "Education & Reference"], [/humor|performing arts|games/i, "Humor & Entertainment"],
+];
+export function genreFromOutside(categories: string[]): string {
+  for (const c of categories) {           // "nonfiction" must never read as fiction
+    const t = c.replace(/non-?fiction/gi, "");
+    for (const [re, g] of OUTSIDE) if (re.test(t)) return g;
+  }
+  return "";
+}
+
+// ---- Author ------------------------------------------------------------------------------------------------------
+const COMPANY = /\b(publish(ing|ers?|ications?)|press|compan(y|ies)|editors? of|staff|inc|llc|ltd|books|magazine|association|society|institute|university|museum|studios?|disney|national geographic|dk|travel guides|guideposts|rand mcnally)\b/i;
+const SURE_COMPANY = /\b(publish(ing|ers?)|publications?|staff|inc|llc|ltd|compan(y|ies)|editors? of|association|society|museum)\b/i;   // even when written "Name, Ltd."
+const VARIOUS = /^(various|various authors?|unknown|anonymous|n\/?a|none|multiple|author)$/i;
+const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,;.]+|[\s,;]+$/g, "").trim();
+const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+function clean(n: string): string {
+  let s = n.replace(/\([^)]*\)/g, " ").replace(/^(compiled|edited|illustrated|written) by\s+/i, "").replace(/^by\s+/i, "");
+  s = s.replace(/(^|\s)(Dr|Prof)\.?\s+(?=\p{Lu})/gu, "$1").replace(/(^|\s)Dr\.?$/, "");
+  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(Ph\.?\s?D\.?|M\.?D\.?|Ed\.?D\.?|D\.?D\.?S\.?|MS|MA|MBA|CN|RN|RD|MSW|LCSW|LPC|DVM|MPH|RA|AIA|CPA|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
+  s = tidy(s);
+  if (/^[a-z]+(-[a-z]+)+$/.test(s)) s = s.replace(/-/g, " ");
+  const letters = s.replace(/[^\p{L}]/gu, "");
+  if (letters === letters.toLowerCase() || (letters.length > 4 && letters === letters.toUpperCase())) s = titleCase(s);
+  return s;
+}
+const words = (s: string) => tidy(s).split(" ").filter(Boolean).length;
+// "Last, First" turned round. "Last, First, Jr." keeps its ending last.
+function turn(p: string): { name: string; unsure: boolean } {
+  const bits = p.split(",").map(tidy).filter(Boolean);
+  if (bits.length === 1) return { name: bits[0], unsure: false };
+  const jr = bits.length > 2 && /^(jr|sr|ii|iii|iv)\.?$/i.test(bits[bits.length - 1]) ? bits.pop()! : "";
+  if (bits.length > 2) return { name: bits.join(", "), unsure: true };
+  // credentials sit on the last name in CashMonkey's text: "Webster Boneham Ph.D., Sheila"
+  const last = clean(bits[0]);
+  return { name: tidy(`${bits[1]} ${last} ${jr}`), unsure: false };
+}
+export function authorsOf(raw: string): { names: string[]; company: string; problems: string[] } {
+  const names: string[] = [], problems: string[] = []; let company = "";
+  for (const chunk of raw.split(/[|;]/).map(tidy).filter(Boolean)) {
+    if ((/^[^,&]+,[^,&]+$/.test(chunk) ? SURE_COMPANY : COMPANY).test(chunk)) { company ||= clean(chunk); continue; }
+    let people = [chunk];
+    if (/\s(&|and)\s/i.test(chunk)) {
+      const sides = chunk.split(/\s(?:&|and)\s/i);
+      const list = sides.flatMap((s) => s.split(","));
+      people = list.every((x) => words(x) >= 2) ? list                    // "Ata Karim, Robert Shoop & Michael Finnegan"
+        : sides.every((s) => s.includes(",") || words(s) >= 2) ? sides : [chunk];
+    }
+    for (const p of people) {
+      const t = turn(p); const n = clean(t.name);
+      if (!n || VARIOUS.test(n)) continue;
+      if ((p.includes(",") ? SURE_COMPANY : COMPANY).test(n)) { company ||= n; continue; }
+      if (t.unsure) { problems.push(`Author text is unclear: ${p}`); continue; }
+      if (words(n) < 2) { problems.push(`Only one name given: ${n}`); continue; }
+      if (!names.includes(n)) names.push(n);
+    }
+  }
+  return { names, company, problems };
+}
+
+// ---- One listing -------------------------------------------------------------------------------------------------
+export function plan(l: Listing): Outcome {
+  const f: Fields = {}, lookup: string[] = [], review: string[] = [];
+  const d = l.descriptionHtml || "";
+  let raw = line(d, "Author/Artist");
+  if (!raw) raw = (decode(d).match(/(?:^|>)\s*Book by ([^<]{3,80}?)\s*(?:<|$)/) ?? [])[1] ?? "";
+  const a = authorsOf(raw);
+  if (a.names.length) f.author = a.names; else lookup.push("author");
+  review.push(...a.problems);
+
+  const hit = l.tags.map((t) => ({ t, g: genreTag(t) })).find((x) => x.g);
+  if (hit?.g) {
+    const g = correct(hit.g.genre, decode(l.title));
+    f.genre = g;
+    if (g !== hit.g.genre) review.push(`Genre changed from CashMonkey's "${hit.t}" to "${g}"`);
+    else if (hit.g.subgenre) f.subgenre = hit.g.subgenre;
+    if (g === "Fiction" && /\bthriller\b/i.test(decode(l.title)) && !/Thriller|Mystery/.test(f.subgenre ?? "")) {
+      f.subgenre = "Thriller & Suspense"; review.push(`Subgenre changed from CashMonkey's "${hit.t}" to "Thriller & Suspense"`);
+    }
+  } else {
+    const t = fromTitle(decode(l.title));
+    if (t) { f.genre = t.genre; if (t.subgenre) f.subgenre = t.subgenre; review.push(`Genre "${t.genre}" came from the title`); } else lookup.push("genre");
+  }
+
+  const fmt = formatOf(line(d, "Binding")); if (fmt) f.format = fmt;
+  const con = conditionOf(line(d, "Condition") || (l.tags.find((t) => conditionOf(t)) ?? "")); if (con) f.condition = con;
+  const isbn = isbnOf(l); if (isbn) f.isbn = isbn;
+  return { fields: f, lookup, review, fallbackAuthor: a.company || undefined };
+}
+
+// Adds what the outside lookup found. A person beats a company; a company beats nothing; nothing goes to review.
+export function finish(o: Outcome, found: { authors: string[]; categories: string[] } | null): Outcome {
+  const f = { ...o.fields }, review = [...o.review];
+  if (o.lookup.includes("author")) {
+    const people = authorsOf((found?.authors ?? []).map((x) => x.replace(/,/g, "")).join("|")).names;
+    if (people.length) f.author = people;
+    else if (o.fallbackAuthor) f.author = [o.fallbackAuthor];
+    else review.push("NEEDS AUTHOR");
+  }
+  if (o.lookup.includes("genre")) {
+    const g = genreFromOutside(found?.categories ?? []);
+    if (g) { f.genre = g; review.push(`Genre "${g}" came from an outside book site`); } else review.push("NEEDS GENRE");
+  }
+  return { ...o, fields: f, review, lookup: [] };
+}

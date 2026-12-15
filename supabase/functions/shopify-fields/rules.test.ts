@@ -1,0 +1,50 @@
+// Run: node --experimental-strip-types --test supabase/functions/shopify-fields/rules.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { authorsOf, plan, finish, genreTag, genreFromOutside, validIsbn, formatOf, line } from "./rules.ts";
+const L = (o: object) => ({ id: "1", title: "T", descriptionHtml: "", tags: [], sku: "", barcodes: [], ...o });
+test("authors", () => {
+  const is = (raw: string, ...want: string[]) => assert.deepEqual(authorsOf(raw).names, want, raw);
+  is("Kubler, Annie", "Annie Kubler"); is("Liz Curtis Higgs", "Liz Curtis Higgs"); is("Robb, J. D.", "J. D. Robb");
+  is("Webster Boneham Ph.D., Sheila", "Sheila Webster Boneham"); is("Calbom  MS  CN, Cherie", "Cherie Calbom");
+  is("Hyman, Dr. Mark", "Mark Hyman"); is("Dr. Bill Hamon", "Bill Hamon"); is("beverly-sommers", "Beverly Sommers");
+  is("Lewis, Robert|Wilkins, Rob|Bob Buford", "Robert Lewis", "Rob Wilkins", "Bob Buford");
+  is("Ata Karim, Robert Shoop & Michael Finnegan", "Ata Karim", "Robert Shoop", "Michael Finnegan");
+  is("King, Martin Luther, Jr.", "Martin Luther King Jr."); is("Gladys Rosa-Mendoza|Jackie Snider", "Gladys Rosa-Mendoza", "Jackie Snider");
+  is("O'Neil, Annie", "Annie O'Neil"); is("George H. W. Bush", "George H. W. Bush"); is("Caroline Pedler (illustrator)", "Caroline Pedler");
+  is("McLaren, Brian D.", "Brian D. McLaren"); is("Más, Alicia", "Alicia Más"); is("JB", );
+  is("Various"); is("Cullinan"); is("DK Publishing"); is("Editors of Studio Fun International"); is("Book Company");
+  is("Press, Julian", "Julian Press");
+  assert.equal(authorsOf("Compiled by Barbour Staff").company, "Barbour Staff");
+  assert.equal(authorsOf("Various").company, "");
+});
+test("genre and subgenre", () => {
+  assert.deepEqual(genreTag("Fiction - ThrillerSuspense"), { genre: "Fiction", subgenre: "Thriller & Suspense" });
+  assert.deepEqual(genreTag("Fiction - General K-O"), { genre: "Fiction", subgenre: "" });
+  assert.deepEqual(genreTag("Children's - Grade 3-5- Age 8-11"), { genre: "Children's Books", subgenre: "Ages 8-11" });
+  assert.deepEqual(genreTag("Teen - Grade 10-12- Age 15-18"), { genre: "Teen & Young Adult", subgenre: "Ages 15-18" });
+  assert.equal(genreTag("Annie Kubler"), null);
+  assert.equal(genreFromOutside(["Juvenile Nonfiction / Animals"]), "Children's Books"); assert.equal(genreFromOutside(["Nonfiction"]), "");
+});
+test("isbn, format, lines", () => {
+  assert.equal(validIsbn("031028418X"), "031028418X"); assert.equal(validIsbn("B0013P1E92"), ""); assert.equal(validIsbn("0310284181"), "");
+  assert.equal(formatOf("mass-market-paperback"), "Mass Market Paperback"); assert.equal(formatOf("Unknown-Binding"), ""); assert.equal(formatOf("VHS Tape"), "Other");
+  assert.equal(line("Condition: odd<br>Condition: Good<br><b>Condition Notes</b>: x", "Condition"), "Good");
+});
+test("whole listing: _ns sku still gets its ISBN from the barcode", () => {
+  const o = plan(L({ title: "Sleep", tags: ["book", "Good"], sku: "56JPY7000NLK_ns", barcodes: ["0525454624"], descriptionHtml: "Text<br>Condition: Acceptable<br>Author/Artist:DK Publishing<br>Binding: Board book<br>" }));
+  assert.equal(o.fields.isbn, "0525454624"); assert.deepEqual(o.lookup, ["author", "genre"]);
+  const p = finish(o, { authors: ["Camilla Gersh"], categories: ["Juvenile Nonfiction"] });
+  assert.deepEqual(p.fields.author, ["Camilla Gersh"]); assert.equal(p.fields.genre, "Children's Books");
+  const q = finish(o, null); assert.deepEqual(q.fields.author, ["DK Publishing"]); assert.ok(q.review.includes("NEEDS GENRE")); assert.equal(q.fields.genre, undefined);
+});
+
+test("fixes from the first preview (2026-12-15)", () => {
+  assert.deepEqual(authorsOf("Weitzman DVM  MPH, Gary").names, ["Gary Weitzman"]); assert.deepEqual(authorsOf("Germer RA Mr., Jerry").names, ["Jerry Germer"]);
+  assert.equal(authorsOf("Fodor's Travel Guides").company, "Fodor's Travel Guides"); assert.equal(authorsOf("Guideposts").company, "Guideposts");
+  const g = (title: string, ...tags: string[]) => { const f = plan(L({ title, tags })).fields; return [f.genre, f.subgenre]; };
+  assert.deepEqual(g("The Amish Bachelor's Choice (Love Inspired)", "book"), ["Fiction", "Romance"]);
+  assert.deepEqual(g("24 Hours: A Suspense Thriller", "Fiction - Romance"), ["Fiction", "Thriller & Suspense"]);
+  assert.deepEqual(g("Rand McNally Road Atlases, 2019", "book"), ["Travel", undefined]);
+  assert.equal(genreFromOutside(["Marketing, management"]), "Business & Money"); assert.equal(genreFromOutside(["Retirement, planning"]), "Business & Money"); assert.equal(genreFromOutside(["Care and hygiene"]), "Health & Wellness");
+});

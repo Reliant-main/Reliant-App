@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><script src="theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify listings to check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0e1915; --surface: #15231e; --surface-2: #1b2c26; --ink: #eef0ea; --ink-2: #c0c6bd; --muted: #8d978f;
+  --line: rgba(255,255,255,.10); --accent: #7fc7a6; --accent-wash: rgba(127,199,166,.10); --gilt: #d2a54a;
+  --good: #2fbf4f; --bad: #ef6b6b; --warnbg: #3a2e12; --warnfg: #f2c35a; --badbg: #3a1d1d; --on-accent: #0e1915;
+  --f-display: "Libre Caslon Display", Georgia, serif;
+  --f-ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-ui); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px clamp(14px, 3vw, 32px) 56px; display: flex; flex-direction: column; gap: 18px; }
+header.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between; }
+.eyebrow { font: 500 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--gilt); }
+h1 { margin: 0; font: 400 clamp(28px, 4vw, 40px)/1.05 var(--f-display); }
+.status { font: 12px var(--f-mono); color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { font: 500 13px var(--f-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; text-decoration: none; display: inline-block; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notice { border-radius: 10px; padding: 12px 16px; background: var(--warnbg); color: var(--warnfg); font-size: 14px; }
+.notice.bad { background: var(--badbg); color: var(--bad); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.kpi { box-sizing: border-box; background: var(--surface); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kpi .k { font: 500 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.kpi .v { font: 600 clamp(22px, 2.4vw, 30px)/1.1 var(--f-ui); }
+.kpi .d { font-size: 12.5px; color: var(--ink-2); }
+.kpi .v.word { font-size: 18px; padding-top: 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel.behind { border-color: var(--bad); }
+.ph { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.ph h2 { margin: 0; font: 600 16px var(--f-ui); }
+.sub { font-size: 13px; color: var(--muted); }
+.ok { color: var(--good); } .bad { color: var(--bad); } .dim { color: var(--muted); }
+.row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 14px; font-size: 14px; }
+.row .k { font: 600 12px var(--f-ui); color: var(--muted); padding-top: 2px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font: 600 14px var(--f-ui); color: var(--ink-2); }
+ol, ul { margin: 8px 0 0; padding-left: 22px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+#list { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; } .tabs .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
+.book { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 12px 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+.book:first-child { border-top: 0; padding-top: 4px; }
+.book h3 { margin: 0 0 4px; font: 600 15px/1.35 var(--f-ui); overflow-wrap: anywhere; }
+.why { color: var(--warnfg); font-size: 13px; } .meta { font: 12px var(--f-mono); color: var(--muted); overflow-wrap: anywhere; }
+.edit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; } .edit .wide { grid-column: 1 / -1; }
+label { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--f-ui); color: var(--ink-2); min-width: 0; }
+input, select { font: 15px var(--f-ui); color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0; }
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.need input:placeholder-shown, .need select.empty { border-color: var(--warnfg); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .acts .say { font-size: 13px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+@media (max-width: 800px) { .book { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .edit { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="eyebrow">Website</span>
+      <h1>Shopify listings to check</h1>
+      <div class="status" id="status">Loading…</div>
+    </div>
+    <button class="btn" id="btnRefresh" type="button">Refresh</button>
+  </header>
+  <div class="notice" id="msg" role="status" hidden></div>
+  <div id="app" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="kpis" id="kpis"></div>
+    <div class="tabs" id="tabs"></div>
+    <section class="panel"><div class="sub" id="hint"></div><div id="list"></div><button class="btn" id="more" type="button" hidden>Show more</button></section>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id), PAGE = 50;
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Same lists as supabase/functions/shopify-fields/rules.ts and edit.ts, which check every save again.
+  const GENRES = ["Fiction", "Children's Books", "Teen & Young Adult", "Comics & Graphic Novels", "Christian Books & Bibles", "Religion & Spirituality", "Biographies & Memoirs", "History", "Business & Money", "Politics & Current Events", "Self-Help", "Health & Wellness", "Parenting & Family", "Cookbooks & Food", "Science & Nature", "Education & Reference", "Art, Music & Photography", "Crafts, Hobbies & Home", "Sports & Outdoors", "Travel", "Humor & Entertainment", "Computers & Technology"];
+  const SUBS = { "Fiction": ["Mystery", "Thriller & Suspense", "Romance", "Paranormal Romance", "Historical Fiction", "Science Fiction", "Fantasy", "Action & Adventure", "Inspirational Fiction", "Westerns", "Classics", "Graphic Novels"],
+    "Children's Books": ["Ages 0-2", "Ages 2-4", "Ages 5-6", "Ages 6-7", "Ages 7-8", "Ages 8-11"], "Teen & Young Adult": ["Ages 12-14", "Ages 15-18"], "History": ["United States"] };
+  const opts = (list, v, none) => `<option value="">${none}</option>` + list.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
+
+  let sb = null;
+  try { sb = window.parent && window.parent !== window && window.parent.RELIANT && window.parent.RELIANT.sb; } catch {}
+  if (!sb && window.supabase && window.RELIANT_CONFIG) sb = window.supabase.createClient(window.RELIANT_CONFIG.supabaseUrl, window.RELIANT_CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const q = async p => { const r = await p; if (r.error) throw r.error; return r; };
+  const D = { me: null, rows: [], state: null, today: 0, need: 0, glance: 0 }; let tab = "need", limit = PAGE, busy = false;
+  const msg = (t, bad) => { const m = $("msg"); m.hidden = !t; m.className = "notice" + (bad ? " bad" : ""); m.textContent = t || ""; };
+  const NEED = ["NEEDS AUTHOR", "NEEDS GENRE"];
+  const part = (t, sel, o) => { const b = sb.from("shopify_fields_items").select(sel, o).eq("status", "review"); return t === "need" ? b.overlaps("reasons", NEED) : b.not("reasons", "ov", `{"${NEED.join('","')}"}`); };
+
+  async function load() {
+    if (!sb) { msg("The App couldn't load. Check the internet connection and reload.", true); return; }
+    if (busy) return; busy = true; $("btnRefresh").disabled = true;
+    try {
+      if (!D.me) {
+        const { data: s } = await sb.auth.getSession();
+        if (!s.session) { $("status").textContent = "Not signed in"; msg("Sign in on the App home screen first.", true); return; }
+        D.me = (await q(sb.rpc("my_staff"))).data;
+      }
+      if (!D.me || D.me.role !== "owner") { $("status").textContent = "Owners only"; msg("This page is for owners.", true); return; }
+      const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      const [st, td, n, g, rows] = await Promise.all([ q(sb.from("shopify_fields_state").select("*").single()), q(sb.from("shopify_fields_days").select("filled").eq("day", day).maybeSingle()),
+        q(part("need", "product_id", { count: "exact", head: true })), q(part("glance", "product_id", { count: "exact", head: true })), q(part(tab, "*").order("updated_at", { ascending: false }).order("product_id").range(0, limit - 1)) ]);
+      Object.assign(D, { state: st.data, today: td.data ? td.data.filled : 0, need: n.count || 0, glance: g.count || 0, rows: rows.data });
+      msg(""); $("app").hidden = false; draw();
+      $("status").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } catch (e) { $("status").textContent = "Couldn't load"; msg("Couldn't load: " + (e && e.message || e), true); }
+    finally { busy = false; $("btnRefresh").disabled = false; }
+  }
+  function program() {
+    const s = D.state, late = s.last_run && Date.now() - new Date(s.last_run) > 30 * 6e4;
+    if (s.last_error) return ["Error", "bad", s.last_error];
+    if (s.mode === "off") return ["Off", "dim", "No listings are being filled"];
+    if (s.mode === "preview") return ["Preview", "dim", "Checking only, not saving to Shopify"];
+    if (s.remaining === 0) return ["Batch done", "dim", "Waiting for the next batch"];
+    return late ? ["Quiet", "bad", "Hasn't run in over 30 minutes"] : ["On", "ok", s.last_run ? "Last ran " + new Date(s.last_run).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Not run yet"];
+  }
+  function draw() {
+    const [p, cls, d] = program(), k = (a, v, n, c = "") => `<div class="kpi"><span class="k">${a}</span><span class="v ${c}">${esc(v)}</span><span class="d">${esc(n)}</span></div>`;
+    $("kpis").innerHTML = k("Filled today", D.today.toLocaleString(), Number(D.state.filled).toLocaleString() + " in all") + k("Need an answer", D.need.toLocaleString(), "Author or genre is blank") + k("Worth a glance", D.glance.toLocaleString(), "Filled in, but not certain") + k("Program", p, d, cls);
+    $("tabs").innerHTML = [["need", "Needs an answer", D.need], ["glance", "Worth a glance", D.glance]].map(([t, l, n]) => `<button type="button" class="btn" data-t="${t}" aria-pressed="${t === tab}">${l} (${n.toLocaleString()})</button>`).join("");
+    $("hint").textContent = tab === "need" ? "Fill in what's missing and press Save. It goes straight to the listing in Shopify. Anything you skip just stays blank." : "These are already filled in on the website. Press Looks right, or correct it and press Save.";
+    $("list").innerHTML = D.rows.map(card).join("") || `<p class="sub">Nothing here right now.</p>`;
+    $("more").hidden = D.rows.length >= (tab === "need" ? D.need : D.glance);
+  }
+  function card(r) {
+    const p = r.proposed || {}, why = (r.reasons || []).map(x => x === "NEEDS AUTHOR" ? "No author found" : x === "NEEDS GENRE" ? "No genre found" : x).join(" · "), id = Number(r.product_id), subs = SUBS[p.genre] || [];
+    return `<form class="book${tab === "need" ? " need" : ""}" data-id="${id}"><div><h3>${esc(r.title)}</h3><div class="why">${esc(why)}</div>
+      <div class="meta">${esc([p.isbn && "ISBN " + p.isbn, p.format, p.condition, r.sku].filter(Boolean).join(" · "))}</div>
+      <div class="acts" style="margin-top:8px"><a class="btn" target="_blank" rel="noopener" href="https://admin.shopify.com/store/reliant-bookstore/products/${id}">Open in Shopify</a></div></div>
+      <div class="edit"><label class="wide">Author (put a ; between two people)<input name="author" autocomplete="off" placeholder="First Last" value="${esc((p.author || []).join("; "))}"></label>
+      <label>Genre<select name="genre" class="${p.genre ? "" : "empty"}">${opts(GENRES, p.genre, "Pick a genre")}</select></label>
+      <label>Subgenre<select name="subgenre"${subs.length ? "" : " disabled"}>${opts(subs, p.subgenre, subs.length ? "None" : "Not used")}</select></label>
+      <div class="acts wide"><button class="btn primary" type="submit">Save</button>${tab === "glance" ? `<button class="btn" type="button" data-ok>Looks right</button>` : `<button class="btn" type="button" data-ok>Leave blank</button>`}<span class="say" role="status"></span></div></div></form>`;
+  }
+  const gone = f => { const id = +f.dataset.id; D.rows = D.rows.filter(r => +r.product_id !== id); D[tab] = Math.max(0, D[tab] - 1); f.remove();
+    const b = $("tabs").querySelector(`[data-t="${tab}"]`); b.textContent = b.textContent.replace(/\(.*/, `(${D[tab].toLocaleString()})`); if (!D.rows.length) load(); };
+  async function act(f, fn) {
+    const say = f.querySelector(".say"), bs = f.querySelectorAll("button"); bs.forEach(b => b.disabled = true); say.className = "say"; say.textContent = "Saving…";
+    try { await fn(); gone(f); } catch (e) { say.className = "say bad"; say.textContent = e.message || String(e); bs.forEach(b => b.disabled = false); }
+  }
+  $("list").addEventListener("submit", e => { e.preventDefault(); const f = e.target;
+    act(f, async () => {
+      const body = { product_id: +f.dataset.id, author: f.author.value.split(";").map(x => x.trim()).filter(Boolean), genre: f.genre.value, subgenre: f.subgenre.value };
+      const { data, error } = await sb.functions.invoke("shopify-fields-save", { body });
+      if (error) { let m = ""; try { m = (await error.context.json()).error; } catch {} throw new Error(m || "Couldn't save. Check the internet connection and try again."); }
+      if (data.warning) msg(data.warning, true); else if (data.gone) msg("That book is no longer listed in Shopify, so it was taken off this list.");
+    }); });
+  $("list").addEventListener("click", e => { const b = e.target.closest("[data-ok]"); if (!b) return; const f = b.closest("form");
+    act(f, () => q(sb.from("shopify_fields_items").delete().eq("product_id", +f.dataset.id))); });
+  $("list").addEventListener("change", e => { if (e.target.name !== "genre") return; const s = e.target.form.subgenre, l = SUBS[e.target.value] || [];
+    e.target.classList.toggle("empty", !e.target.value); s.disabled = !l.length; s.innerHTML = opts(l, "", l.length ? "None" : "Not used"); });
+  $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b || busy) return; tab = b.dataset.t; limit = PAGE; load(); });
+  $("more").addEventListener("click", () => { limit += PAGE; load(); });
+  $("btnRefresh").addEventListener("click", load);
+  load();
+})();
+</script>
+</body>
+</html>
