@@ -38,3 +38,13 @@ test("whole listing: _ns sku still gets its ISBN from the barcode", () => {
   assert.deepEqual(p.fields.author, ["Camilla Gersh"]); assert.equal(p.fields.genre, "Children's Books");
   const q = finish(o, null); assert.deepEqual(q.fields.author, ["DK Publishing"]); assert.ok(q.review.includes("NEEDS GENRE")); assert.equal(q.fields.genre, undefined);
 });
+
+test("fixes from the first preview (2026-12-15)", () => {
+  assert.deepEqual(authorsOf("Weitzman DVM  MPH, Gary").names, ["Gary Weitzman"]); assert.deepEqual(authorsOf("Germer RA Mr., Jerry").names, ["Jerry Germer"]);
+  assert.equal(authorsOf("Fodor's Travel Guides").company, "Fodor's Travel Guides"); assert.equal(authorsOf("Guideposts").company, "Guideposts");
+  const g = (title: string, ...tags: string[]) => { const f = plan(L({ title, tags })).fields; return [f.genre, f.subgenre]; };
+  assert.deepEqual(g("The Amish Bachelor's Choice (Love Inspired)", "book"), ["Fiction", "Romance"]);
+  assert.deepEqual(g("24 Hours: A Suspense Thriller", "Fiction - Romance"), ["Fiction", "Thriller & Suspense"]);
+  assert.deepEqual(g("Rand McNally Road Atlases, 2019", "book"), ["Travel", undefined]);
+  assert.equal(genreFromOutside(["Marketing, management"]), "Business & Money"); assert.equal(genreFromOutside(["Retirement, planning"]), "Business & Money"); assert.equal(genreFromOutside(["Care and hygiene"]), "Health & Wellness");
+});

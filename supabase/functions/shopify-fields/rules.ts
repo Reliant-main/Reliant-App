@@ -72,13 +72,19 @@ function correct(g: string, title: string): string {
   if (g !== "Christian Books & Bibles" && g !== "Religion & Spirituality" && /\b(devotional|bible study)\b/i.test(title)) return "Christian Books & Bibles";
   return g;
 }
+// For books CashMonkey sent with no category, where the title itself says what it is.
+function fromTitle(title: string): { genre: string; subgenre: string } | null {
+  if (/\b(harlequin|silhouette|love inspired)\b/i.test(title)) return { genre: "Fiction", subgenre: "Romance" };
+  if (/\broad atlas(es)?\b|\btravel guide\b/i.test(title)) return { genre: "Travel", subgenre: "" };
+  return null;
+}
 // Categories from Google Books / Open Library, for books CashMonkey sent with no category. First rule that fits wins.
 const OUTSIDE: [RegExp, string][] = [
   [/juvenile|children'?s|picture books/i, "Children's Books"], [/young adult/i, "Teen & Young Adult"], [/comics|graphic novels/i, "Comics & Graphic Novels"],
   [/christian|bible|jesus|church|theolog/i, "Christian Books & Bibles"], [/religio|spiritual|islam|buddh|juda/i, "Religion & Spirituality"],
   [/cook(ing|ery|book)|recipes/i, "Cookbooks & Food"], [/biograph|autobiograph|memoir/i, "Biographies & Memoirs"], [/self-help/i, "Self-Help"],
-  [/fiction/i, "Fiction"], [/business|economics|finance/i, "Business & Money"], [/computers?|technology/i, "Computers & Technology"],
-  [/health|medical|fitness/i, "Health & Wellness"], [/family|parenting/i, "Parenting & Family"], [/politic/i, "Politics & Current Events"],
+  [/fiction/i, "Fiction"], [/business|economics|finance|marketing|management|investment|investing|retirement|accounting/i, "Business & Money"], [/computers?|technology/i, "Computers & Technology"],
+  [/health|medical|medicine|fitness|hygiene|diet|nutrition|disease/i, "Health & Wellness"], [/family|parenting/i, "Parenting & Family"], [/politic/i, "Politics & Current Events"],
   [/sports|recreation/i, "Sports & Outdoors"], [/travel/i, "Travel"], [/music|photograph|^art\b|architecture/i, "Art, Music & Photography"],
   [/crafts|hobbies|gardening|house|pets/i, "Crafts, Hobbies & Home"], [/science|nature|mathematics/i, "Science & Nature"], [/histor/i, "History"],
   [/education|study aids|foreign language|language arts|reference|dictionar/i, "Education & Reference"], [/humor|performing arts|games/i, "Humor & Entertainment"],
@@ -92,7 +98,7 @@ export function genreFromOutside(categories: string[]): string {
 }
 
 // ---- Author ------------------------------------------------------------------------------------------------------
-const COMPANY = /\b(publish(ing|ers?|ications?)|press|compan(y|ies)|editors? of|staff|inc|llc|ltd|books|magazine|association|society|institute|university|museum|studios?|disney|national geographic|dk)\b/i;
+const COMPANY = /\b(publish(ing|ers?|ications?)|press|compan(y|ies)|editors? of|staff|inc|llc|ltd|books|magazine|association|society|institute|university|museum|studios?|disney|national geographic|dk|travel guides|guideposts|rand mcnally)\b/i;
 const SURE_COMPANY = /\b(publish(ing|ers?)|publications?|staff|inc|llc|ltd|compan(y|ies)|editors? of|association|society|museum)\b/i;   // even when written "Name, Ltd."
 const VARIOUS = /^(various|various authors?|unknown|anonymous|n\/?a|none|multiple|author)$/i;
 const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,;.]+|[\s,;]+$/g, "").trim();
@@ -100,7 +106,7 @@ const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/
 function clean(n: string): string {
   let s = n.replace(/\([^)]*\)/g, " ").replace(/^(compiled|edited|illustrated|written) by\s+/i, "").replace(/^by\s+/i, "");
   s = s.replace(/(^|\s)(Dr|Prof)\.?\s+(?=\p{Lu})/gu, "$1").replace(/(^|\s)Dr\.?$/, "");
-  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(Ph\.?\s?D\.?|M\.?D\.?|Ed\.?D\.?|D\.?D\.?S\.?|MS|MA|MBA|CN|RN|RD|MSW|LCSW|LPC|Esq\.?)\s*$/, ""); }
+  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(Ph\.?\s?D\.?|M\.?D\.?|Ed\.?D\.?|D\.?D\.?S\.?|MS|MA|MBA|CN|RN|RD|MSW|LCSW|LPC|DVM|MPH|RA|AIA|CPA|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
   s = tidy(s);
   if (/^[a-z]+(-[a-z]+)+$/.test(s)) s = s.replace(/-/g, " ");
   const letters = s.replace(/[^\p{L}]/gu, "");
@@ -157,7 +163,13 @@ export function plan(l: Listing): Outcome {
     f.genre = g;
     if (g !== hit.g.genre) review.push(`Genre changed from CashMonkey's "${hit.t}" to "${g}"`);
     else if (hit.g.subgenre) f.subgenre = hit.g.subgenre;
-  } else lookup.push("genre");
+    if (g === "Fiction" && /\bthriller\b/i.test(decode(l.title)) && !/Thriller|Mystery/.test(f.subgenre ?? "")) {
+      f.subgenre = "Thriller & Suspense"; review.push(`Subgenre changed from CashMonkey's "${hit.t}" to "Thriller & Suspense"`);
+    }
+  } else {
+    const t = fromTitle(decode(l.title));
+    if (t) { f.genre = t.genre; if (t.subgenre) f.subgenre = t.subgenre; review.push(`Genre "${t.genre}" came from the title`); } else lookup.push("genre");
+  }
 
   const fmt = formatOf(line(d, "Binding")); if (fmt) f.format = fmt;
   const con = conditionOf(line(d, "Condition") || (l.tags.find((t) => conditionOf(t)) ?? "")); if (con) f.condition = con;
