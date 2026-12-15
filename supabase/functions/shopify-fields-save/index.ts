@@ -1,4 +1,4 @@
-// Saves a correction from the App's Listings to check page to Shopify. Owners only.
+// Saves a correction from the App's Shopify listings to check page to Shopify. Owners only.
 // It can only change a listing that is on the review list, and only its author, genre and subgenre.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";

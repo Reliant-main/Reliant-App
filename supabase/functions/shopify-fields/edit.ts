@@ -1,4 +1,4 @@
-// Checks a correction typed on the Listings to check page before it goes to Shopify.
+// Checks a correction typed on the Shopify listings to check page before it goes to Shopify.
 // Only author, genre and subgenre can be changed there, and blanks are left alone (never erased).
 import { GENRES } from "./rules.ts";
 export const FICTION = ["Mystery", "Thriller & Suspense", "Romance", "Paranormal Romance", "Historical Fiction", "Science Fiction", "Fantasy", "Action & Adventure", "Inspirational Fiction", "Westerns", "Classics", "Graphic Novels"];

@@ -1,4 +1,4 @@
--- HELD: do not apply until the owner says go live.
+-- Applied 2026-12-15, EXCEPT the cron.schedule timer at the end, which is still held.
 -- Shopify book fields: progress, review list, and the 5-minute start signal for the shopify-fields function.
 -- Starts in mode 'off'. Adds new tables only; no existing table, show or sale is touched.
 create extension if not exists pg_net;

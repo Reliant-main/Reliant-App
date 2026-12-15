@@ -1,4 +1,4 @@
--- HELD: apply with the Listings to check page, when the owner says go live.
+-- Applied 2026-12-15 with the Shopify listings to check page.
 -- Daily totals for the page. Adds one table and updates the program's own save step; nothing else is touched.
 create table if not exists public.shopify_fields_days (day date primary key, seen integer not null default 0, filled integer not null default 0);
 alter table public.shopify_fields_days enable row level security;
