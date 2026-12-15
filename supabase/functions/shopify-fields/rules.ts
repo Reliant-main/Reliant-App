@@ -75,6 +75,7 @@ function correct(g: string, title: string): string {
 // For books CashMonkey sent with no category, where the title itself says what it is.
 function fromTitle(title: string): { genre: string; subgenre: string } | null {
   if (/\b(harlequin|silhouette|love inspired)\b/i.test(title)) return { genre: "Fiction", subgenre: "Romance" };
+  if (/\b(cookbook|recipes)\b/i.test(title)) return { genre: "Cookbooks & Food", subgenre: "" };
   if (/\broad atlas(es)?\b|\btravel guide\b/i.test(title)) return { genre: "Travel", subgenre: "" };
   return null;
 }

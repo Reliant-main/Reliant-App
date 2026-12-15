@@ -48,3 +48,6 @@ test("fixes from the first preview (2026-12-15)", () => {
   assert.deepEqual(g("Rand McNally Road Atlases, 2019", "book"), ["Travel", undefined]);
   assert.equal(genreFromOutside(["Marketing, management"]), "Business & Money"); assert.equal(genreFromOutside(["Retirement, planning"]), "Business & Money"); assert.equal(genreFromOutside(["Care and hygiene"]), "Health & Wellness");
 });
+test("a cookbook with no category is placed from its title", () => {
+  assert.equal(plan(L({ title: "Turn Up the Flavor 200 Delicious Recipes That Pack a Punch Weightwatchers 360 Cookbook", tags: ["book"] })).fields.genre, "Cookbooks & Food");
+});
