@@ -34,22 +34,24 @@ async function connect() {
   };
 }
 
-// Google Books first, then Open Library (the owner's order). A miss or an outage returns null, never stops the run.
+// Open Library first, then Google Books for whatever is still missing (the owner's choice, 2026-12-15).
+// Google is used only when GOOGLE_BOOKS_KEY is saved; its free allowance is limited per day, so it stops for the run once refused.
+// A miss or an outage returns what there is, and never stops the run.
 let googleOff = false;
 async function lookup(isbn: string): Promise<Found> {
   const get = async (u: string) => { const r = await fetch(u, { headers: { "User-Agent": "ReliantBookstore/1.0 (contact@reliantbookstore.com)" }, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw r.status; return r.json(); };
   let a: string[] = [], c: string[] = [];
-  if (!googleOff) try {
-    const v = (await get(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`)).items?.[0]?.volumeInfo;
-    a = v?.authors ?? []; c = v?.categories ?? [];
-    console.log("google", isbn, JSON.stringify(a), JSON.stringify(c));
-  } catch (e) { console.log("google failed", isbn, String(e)); if (e === 429 || e === 403) googleOff = true; }
-  if (!a.length || !c.length) try {
+  try {
     await wait(1000);                                    // Open Library asks for about one request a second
     const v = (await get(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`))[`ISBN:${isbn}`];
-    if (!a.length) a = (v?.authors ?? []).map((x: any) => x.name); if (!c.length) c = (v?.subjects ?? []).map((x: any) => x.name).slice(0, 12);
-    console.log("openlibrary", isbn, JSON.stringify(a), JSON.stringify(c));
+    a = (v?.authors ?? []).map((x: any) => x.name); c = (v?.subjects ?? []).map((x: any) => x.name).slice(0, 12);
   } catch (e) { console.log("openlibrary failed", isbn, String(e)); }
+  const gkey = Deno.env.get("GOOGLE_BOOKS_KEY");
+  if (gkey && !googleOff && (!a.length || !c.length)) try {
+    const v = (await get(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1&key=${encodeURIComponent(gkey)}`)).items?.[0]?.volumeInfo;
+    if (!a.length) a = v?.authors ?? []; if (!c.length) c = v?.categories ?? [];
+    console.log("google", isbn, JSON.stringify(a), JSON.stringify(c));
+  } catch (e) { const why = typeof e === "number" ? e : "no answer"; console.log("google failed", isbn, why); if (why === 429 || why === 403) googleOff = true; }
   return a.length || c.length ? { authors: a, categories: c } : null;
 }
 
