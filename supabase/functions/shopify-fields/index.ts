@@ -7,7 +7,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { run, type Found } from "./engine.ts";
 
 const API = "2026-10", RUN_MS = 100_000;
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+// Supabase retires the old service_role key at the end of 2026; use the new secret key whenever the project has one.
+const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const must = <T>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data; };
