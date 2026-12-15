@@ -42,12 +42,14 @@ async function lookup(isbn: string): Promise<Found> {
   if (!googleOff) try {
     const v = (await get(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`)).items?.[0]?.volumeInfo;
     a = v?.authors ?? []; c = v?.categories ?? [];
-  } catch (e) { if (e === 429 || e === 403) googleOff = true; }
+    console.log("google", isbn, JSON.stringify(a), JSON.stringify(c));
+  } catch (e) { console.log("google failed", isbn, String(e)); if (e === 429 || e === 403) googleOff = true; }
   if (!a.length || !c.length) try {
     await wait(1000);                                    // Open Library asks for about one request a second
     const v = (await get(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`))[`ISBN:${isbn}`];
     if (!a.length) a = (v?.authors ?? []).map((x: any) => x.name); if (!c.length) c = (v?.subjects ?? []).map((x: any) => x.name).slice(0, 12);
-  } catch { /* next time */ }
+    console.log("openlibrary", isbn, JSON.stringify(a), JSON.stringify(c));
+  } catch (e) { console.log("openlibrary failed", isbn, String(e)); }
   return a.length || c.length ? { authors: a, categories: c } : null;
 }
 
