@@ -1,4 +1,4 @@
--- Applied 2026-12-15, EXCEPT the cron.schedule timer at the end, which is still held.
+-- Applied 2026-12-15; the cron.schedule timer at the end was turned on 2026-12-16 (owner approved, shows included).
 -- Shopify book fields: progress, review list, and the 5-minute start signal for the shopify-fields function.
 -- Starts in mode 'off'. Adds new tables only; no existing table, show or sale is touched.
 create extension if not exists pg_net;
@@ -56,7 +56,7 @@ revoke all on function public.shopify_fields_key_ok(text), public.shopify_fields
 grant execute on function public.shopify_fields_key_ok(text), public.shopify_fields_claim(), public.shopify_fields_save(jsonb, jsonb), public.shopify_fields_release(text) to service_role;
 
 select cron.schedule('shopify-book-fields', '*/5 * * * *', $cron$
-  select net.http_post(url := 'https://vmpysxfmfyvwheqbuicj.supabase.co/functions/v1/shopify-fields', body := '{}'::jsonb,
+  select net.http_post(url := 'https://vmpysxfmfyvwheqbuicj.supabase.co/functions/v1/shopify-fields', body := '{}'::jsonb, timeout_milliseconds := 145000,
     headers := jsonb_build_object('content-type', 'application/json', 'x-run-key', (select decrypted_secret from vault.decrypted_secrets where name = 'shopify_fields_key')))
   where exists (select 1 from public.shopify_fields_state where mode <> 'off' and (remaining is null or remaining > 0)) $cron$);
 
