@@ -6,6 +6,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { run, type Found } from "./engine.ts";
 import { connect, wait } from "./shopify.ts";
+import { genreFromOutside } from "./rules.ts";
 
 const RUN_MS = 100_000;
 // Supabase retires the old service_role key at the end of 2026; use the new secret key whenever the project has one.
@@ -24,12 +25,14 @@ async function lookup(isbn: string): Promise<Found> {
   try {
     await wait(1000);                                    // Open Library asks for about one request a second
     const v = (await get(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`))[`ISBN:${isbn}`];
-    a = (v?.authors ?? []).map((x: any) => x.name); c = (v?.subjects ?? []).map((x: any) => x.name).slice(0, 12);
+    a = (v?.authors ?? []).map((x: any) => x.name); c = (v?.subjects ?? []).map((x: any) => x.name).slice(0, 40);
   } catch (e) { console.log("openlibrary failed", isbn, String(e)); }
   const gkey = Deno.env.get("GOOGLE_BOOKS_KEY");
-  if (gkey && !googleOff && (!a.length || !c.length)) try {
+  // Open Library often calls a children's book plain "Fiction" or "Humor", so Google gets a say on those too.
+  const unsure = ["", "Fiction", "Humor & Entertainment"].includes(genreFromOutside(c));
+  if (gkey && !googleOff && (!a.length || unsure)) try {
     const v = (await get(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1&key=${encodeURIComponent(gkey)}`)).items?.[0]?.volumeInfo;
-    if (!a.length) a = v?.authors ?? []; if (!c.length) c = v?.categories ?? [];
+    if (!a.length) a = v?.authors ?? []; if (unsure) c = [...c, ...(v?.categories ?? [])];
     console.log("google", isbn, JSON.stringify(a), JSON.stringify(c));
   } catch (e) { const why = typeof e === "number" ? e : "no answer"; console.log("google failed", isbn, why); if (why === 429 || why === 403) googleOff = true; }
   return a.length || c.length ? { authors: a, categories: c } : null;

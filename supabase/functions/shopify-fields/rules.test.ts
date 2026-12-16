@@ -51,3 +51,17 @@ test("fixes from the first preview (2026-12-15)", () => {
 test("a cookbook with no category is placed from its title", () => {
   assert.equal(plan(L({ title: "Turn Up the Flavor 200 Delicious Recipes That Pack a Punch Weightwatchers 360 Cookbook", tags: ["book"] })).fields.genre, "Cookbooks & Food");
 });
+test("fixes from the 500 (2026-12-16)", () => {
+  for (const x of ["unknown author", "Unknown Author", "Anonymous Author"]) { const a = authorsOf(x); assert.deepEqual([a.names, a.company, a.problems], [[], "", []], x); }
+  const c = (raw: string) => authorsOf(raw).company;
+  assert.equal(c("International, LTD. Publication"), "Publications International, Ltd."); assert.equal(c("Publishers, Thomas Nelson"), "Thomas Nelson Publishers");
+  assert.equal(c("Barbour Publishing, Inc."), "Barbour Publishing, Inc."); assert.equal(c("Compiled by Barbour Staff"), "Barbour Staff");
+  assert.deepEqual(authorsOf("Press, Julian").names, ["Julian Press"]);
+  assert.equal(finish(plan(L({ descriptionHtml: "<br>Author/Artist:unknown author<br>" })), null).fields.author, undefined);
+  assert.equal(genreFromOutside(["Fiction", "Dogs, fiction", "Juvenile fiction"]), "Children's Books"); assert.equal(genreFromOutside(["Humorous stories", "Children's stories"]), "Children's Books");
+  assert.equal(genreFromOutside(["Fiction", "Young adult fiction"]), "Teen & Young Adult"); assert.equal(genreFromOutside(["Fiction", "Romance"]), "Fiction");
+  const g = (title: string, d: string, cat: string[]) => finish(plan(L({ title, descriptionHtml: d, tags: ["book"] })), { authors: [], categories: cat }).fields.genre;
+  assert.equal(g("Skippyjon Jones in the Doghouse", "", ["Fiction"]), "Children's Books"); assert.equal(g("Amelia Bedelia Helps Out", "", ["Humor"]), "Children's Books");
+  assert.equal(g("Robin Hill School: The Pumpkin Patch", "Grades: Pre-K - 2", ["Fiction"]), "Children's Books"); assert.equal(g("The Rain Came Down", "Caldecott Honor artist David Shannon", ["Fiction"]), "Children's Books");
+  assert.equal(g("Calm Parenting", "for ages 3 to 7", ["Parenting"]), "Parenting & Family"); assert.equal(g("Island of the Dawn", "", ["Fiction"]), "Fiction");
+});
