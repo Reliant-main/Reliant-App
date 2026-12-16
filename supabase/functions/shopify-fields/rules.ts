@@ -112,11 +112,14 @@ const SURE_COMPANY = /\b(publish(ing|ers?)|publications?|staff|inc|llc|ltd|compa
 const VARIOUS = /^(various|various authors?|unknown|anonymous|(unknown|anonymous|no) (author|artist)s?|not (available|applicable|listed)|n\/?a|none|multiple|author)$/i;
 const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,;.]+|[\s,;]+$/g, "").trim();
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+// "National Geographic Learning National Geographic Learning", with or without a comma between. Needs two words a side, so "Duran Duran" stays.
+const once = (s: string) => { const w = s.replace(/,/g, " ").split(/\s+/).filter(Boolean), h = w.length / 2; return h >= 2 && h % 1 === 0 && w.slice(0, h).join(" ").toLowerCase() === w.slice(h).join(" ").toLowerCase() ? w.slice(0, h).join(" ") : s; };
 function clean(n: string): string {
+  if (/^\s*(dr\.?\s+)?seuss(\s*,?\s*dr\.?)?\s*$/i.test(n)) return "Dr. Seuss";
   let s = n.replace(/\([^)]*\)/g, " ").replace(/^(compiled|edited|illustrated|written) by\s+/i, "").replace(/^by\s+/i, "");
   s = s.replace(/(^|\s)(Dr|Prof)\.?\s+(?=\p{Lu})/gu, "$1").replace(/(^|\s)Dr\.?$/, "");
   for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(Ph\.?\s?D\.?|M\.?D\.?|Ed\.?D\.?|D\.?D\.?S\.?|MS|MA|MBA|CN|RN|RD|MSW|LCSW|LPC|DVM|MPH|RA|AIA|CPA|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
-  s = tidy(s);
+  s = once(tidy(s)).replace(/^(Ms|Mrs|Mr|Miss)\.?\s+(?=\S+\s+\S)/, "");
   if (/^[a-z]+(-[a-z]+)+$/.test(s)) s = s.replace(/-/g, " ");
   const letters = s.replace(/[^\p{L}]/gu, "");
   if (letters === letters.toLowerCase() || (letters.length > 4 && letters === letters.toUpperCase())) s = titleCase(s);
@@ -144,7 +147,7 @@ function turn(p: string): { name: string; unsure: boolean } {
 }
 export function authorsOf(raw: string): { names: string[]; company: string; problems: string[] } {
   const names: string[] = [], problems: string[] = []; let company = "";
-  for (const chunk of raw.split(/[|;]/).map(tidy).filter(Boolean)) {
+  for (const chunk of raw.split(/[|;]/).map(tidy).filter(Boolean).map(once)) {
     if ((/^[^,&]+,[^,&]+$/.test(chunk) ? SURE_COMPANY : COMPANY).test(chunk)) { company ||= companyName(chunk); continue; }
     let people = [chunk];
     if (/\s(&|and)\s/i.test(chunk)) {

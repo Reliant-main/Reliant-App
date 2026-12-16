@@ -65,3 +65,12 @@ test("fixes from the 500 (2026-12-16)", () => {
   assert.equal(g("Robin Hill School: The Pumpkin Patch", "Grades: Pre-K - 2", ["Fiction"]), "Children's Books"); assert.equal(g("The Rain Came Down", "Caldecott Honor artist David Shannon", ["Fiction"]), "Children's Books");
   assert.equal(g("Calm Parenting", "for ages 3 to 7", ["Parenting"]), "Parenting & Family"); assert.equal(g("Island of the Dawn", "", ["Fiction"]), "Fiction");
 });
+test("name fixes (2026-12-16)", () => {
+  const n = (raw: string) => authorsOf(raw).names;
+  for (const x of ["Seuss", "Dr. Seuss", "Seuss, Dr.", "Seuss, Dr", "dr. seuss", "DR. SEUSS"]) assert.deepEqual(n(x), ["Dr. Seuss"], x);
+  assert.deepEqual(n("Dr. Seuss|Stan Berenstain"), ["Dr. Seuss", "Stan Berenstain"]);
+  for (const x of ["Howard, Ms. Kate", "Ms. Kate Howard", "Howard Ms., Kate"]) assert.deepEqual(n(x), ["Kate Howard"], x);
+  assert.deepEqual(n("Audrey Seuss-Geisel"), ["Audrey Seuss-Geisel"]); assert.deepEqual(n("Missy Robertson"), ["Missy Robertson"]); assert.deepEqual(n("Hyman, Dr. Mark"), ["Mark Hyman"]);
+  assert.equal(authorsOf("National Geographic Learning, National Geographic Learning").company, "National Geographic Learning");
+  assert.equal(finish(plan(L({ descriptionHtml: "<br>Author/Artist:National Geographic Learning, National Geographic Learning<br>", barcodes: [] })), { authors: ["National Geographic Learning National Geographic Learning"], categories: [] }).fields.author?.[0], "National Geographic Learning");
+});
