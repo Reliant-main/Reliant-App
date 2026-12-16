@@ -74,3 +74,20 @@ test("name fixes (2026-12-16)", () => {
   assert.equal(authorsOf("National Geographic Learning, National Geographic Learning").company, "National Geographic Learning");
   assert.equal(finish(plan(L({ descriptionHtml: "<br>Author/Artist:National Geographic Learning, National Geographic Learning<br>", barcodes: [] })), { authors: ["National Geographic Learning National Geographic Learning"], categories: [] }).fields.author?.[0], "National Geographic Learning");
 });
+test("slips seen during the fill (2026-12-16)", () => {
+  const n = (raw: string) => authorsOf(raw).names;
+  assert.deepEqual(n("Grant Cooper, M.D.|Alex Visco, MD"), ["Grant Cooper", "Alex Visco"]); assert.deepEqual(n("Cooper, Grant, M.D."), ["Grant Cooper"]); assert.deepEqual(n("Ma, Yo-Yo"), ["Yo-Yo Ma"]);
+  assert.deepEqual(n("Author Not Indicated"), []); assert.deepEqual(n("Lubin, Bruce Lubin"), ["Bruce Lubin"]);
+  assert.deepEqual(n("Leslie Bonci, Sarah Butler, Budd Coates"), ["Leslie Bonci", "Sarah Butler", "Budd Coates"]);
+  assert.deepEqual(n("George M. Wilson, Kenneth N. Taylor"), ["George M. Wilson", "Kenneth N. Taylor"]); assert.deepEqual(n("Garcia Marquez, Gabriel"), ["Gabriel Garcia Marquez"]);
+  assert.deepEqual(n("King, Martin Luther, Jr."), ["Martin Luther King Jr."]); assert.deepEqual(n("George H. W. Bush"), ["George H. W. Bush"]);
+});
+test("author lines from 800 listings (2026-12-16)", () => {
+  const n = (raw: string) => authorsOf(raw).names;
+  assert.deepEqual(n("M.S., M.A. Mary Ellen Copeland"), ["Mary Ellen Copeland"]); assert.deepEqual(n("J.D. William A. Stanmeyer"), ["William A. Stanmeyer"]); assert.deepEqual(n("J.D. Robb"), ["J.D. Robb"]); assert.deepEqual(n("M.D. Grant Cooper"), ["Grant Cooper"]);
+  assert.deepEqual(n("Bock, Darrell L. PH.D."), ["Darrell L. Bock"]); assert.deepEqual(n("Meiner EdD  APRN  BC-GNP, Sue E.|Lueckenotte MS  BC  GNP  GCNS, Annette"), ["Sue E. Meiner", "Annette Lueckenotte"]);
+  assert.deepEqual(n("Harwood, Ronald (Editor)."), ["Ronald Harwood"]); assert.deepEqual(n("Ken Ham|with Cindy Malott"), ["Ken Ham", "Cindy Malott"]);
+  assert.deepEqual(n("Susan Adcock, MS, RN, Christi Blair, MSN, RN"), ["Susan Adcock", "Christi Blair"]); assert.deepEqual(n("Avi"), ["Avi"]);
+  assert.equal(authorsOf("Scholastic").company, "Scholastic"); assert.deepEqual(authorsOf("Scholastic").problems, []); assert.deepEqual(authorsOf("Andrew Clements|Yoshi").problems, []); assert.equal(authorsOf("Erickson").problems.length, 1);
+  assert.deepEqual(n("Homer Hickam"), ["Homer Hickam"]); assert.deepEqual(n("Emma Brooks"), ["Emma Brooks"]);
+});

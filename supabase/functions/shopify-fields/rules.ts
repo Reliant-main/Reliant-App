@@ -107,19 +107,25 @@ export function genreFromOutside(categories: string[]): string {
 }
 
 // ---- Author ------------------------------------------------------------------------------------------------------
-const COMPANY = /\b(publish(ing|ers?|ications?)|press|compan(y|ies)|editors? of|staff|inc|llc|ltd|books|magazine|association|society|institute|university|museum|studios?|disney|national geographic|dk|travel guides|guideposts|rand mcnally)\b/i;
+const COMPANY = /\b(publish(ing|ers?|ications?)|press|compan(y|ies)|editors? of|staff|inc|llc|ltd|books|magazine|association|society|institute|university|museum|studios?|disney|national geographic|dk|travel guides|guideposts|rand mcnally|scholastic|kaplan|fodor'?s|hinkler|steck-vaughn|houghton mifflin|parragon|igloobooks|hallmark|teaching resources|jcpenney|nascar|editorial|e-z play)\b/i;
 const SURE_COMPANY = /\b(publish(ing|ers?)|publications?|staff|inc|llc|ltd|compan(y|ies)|editors? of|association|society|museum)\b/i;   // even when written "Name, Ltd."
-const VARIOUS = /^(various|various authors?|unknown|anonymous|(unknown|anonymous|no) (author|artist)s?|not (available|applicable|listed)|n\/?a|none|multiple|author)$/i;
+const VARIOUS = /^(various|various authors?|unknown|anonymous|(unknown|anonymous|no) (author|artist)s?|(author )?not (available|applicable|listed|indicated|stated|specified|given)|no author( listed)?|n\/?a|none|multiple|author)$/i;
 const tidy = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,;.]+|[\s,;]+$/g, "").trim();
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 // "National Geographic Learning National Geographic Learning", with or without a comma between. Needs two words a side, so "Duran Duran" stays.
 const once = (s: string) => { const w = s.replace(/,/g, " ").split(/\s+/).filter(Boolean), h = w.length / 2; return h >= 2 && h % 1 === 0 && w.slice(0, h).join(" ").toLowerCase() === w.slice(h).join(" ").toLowerCase() ? w.slice(0, h).join(" ") : s; };
+// Degrees after a name, and written-out ones before it ("M.S., M.A. Mary Ellen Copeland"; "J.D. Robb" is left alone).
+function strip(s: string): string {
+  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(P[Hh]\.?\s?D\.?|M\.?D\.?|E[Dd]\.?D\.?|M\.?Ed\.?|D\.?D\.?S\.?|Psy\.?D\.?|MSN|M\.?S\.?|MA|M\.A\.?|MBA|CN|APRN|GNP|GCNS|BC-GNP|BC|FNP|RN|RD|MSW|LCSW|LMFT|LPC|DVM|MPH|RA|AIA|CPA|CFP|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
+  return s.replace(/^((M\.S|M\.A|M\.D|J\.D|Ph\.D|Ed\.D|M\.Ed)\.?,?\s+)+(?=\p{Lu}\p{Ll}+\s+\S)(?!(Van|Von|De|Del|La|Le|Mac|Mc)\s)/u, "");
+}
+const ONE_NAME = /^(avi|radclyffe|colette|voltaire|plato|homer|aesop|sapphire|zane|sophocles|ovid|virgil|aristotle|euripides|stendhal|saki|hergé|confucius|rumi|molière|moliere|mencius|epictetus|plutarch|herodotus)$/i;
 function clean(n: string): string {
   if (/^\s*(dr\.?\s+)?seuss(\s*,?\s*dr\.?)?\s*$/i.test(n)) return "Dr. Seuss";
   let s = n.replace(/\([^)]*\)/g, " ").replace(/^(compiled|edited|illustrated|written) by\s+/i, "").replace(/^by\s+/i, "");
   s = s.replace(/(^|\s)(Dr|Prof)\.?\s+(?=\p{Lu})/gu, "$1").replace(/(^|\s)Dr\.?$/, "");
-  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(Ph\.?\s?D\.?|M\.?D\.?|Ed\.?D\.?|D\.?D\.?S\.?|MS|MA|MBA|CN|RN|RD|MSW|LCSW|LPC|DVM|MPH|RA|AIA|CPA|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
-  s = once(tidy(s)).replace(/^(Ms|Mrs|Mr|Miss)\.?\s+(?=\S+\s+\S)/, "");
+  s = strip(s).replace(/^(with|foreword by|introduction by)\s+/i, "").replace(/\s+\.(?=\s|$)/g, "");
+  s = once(tidy(s)).replace(/^(\S+ .*?)(\S+)\s+\2$/i, "$1$2").replace(/^(Ms|Mrs|Mr|Miss)\.?\s+(?=\S+\s+\S)/, "");
   if (/^[a-z]+(-[a-z]+)+$/.test(s)) s = s.replace(/-/g, " ");
   const letters = s.replace(/[^\p{L}]/gu, "");
   if (letters === letters.toLowerCase() || (letters.length > 4 && letters === letters.toUpperCase())) s = titleCase(s);
@@ -136,14 +142,17 @@ function companyName(chunk: string): string {
 }
 const words = (s: string) => tidy(s).split(" ").filter(Boolean).length;
 // "Last, First" turned round. "Last, First, Jr." keeps its ending last.
+const DEGREES = /^((Ph\.?\s?D|M\.?\s?D|Ed\.?D|D\.?D\.?S|Psy\.?D|Th\.?D|D\.?O|D\.?Min|M\.?S\.?W|M\.?S|M\.?A|M\.?B\.?A|M\.?Ed|M\.?Div|M\.?P\.?H|R\.?N|R\.?D|MSN|APRN|GNP|BC|FNP|LCSW|LPC|LMFT|DVM|C\.?P\.?A|J\.?D|Esq|CFP|FACS|Dr|Mr|Mrs|Ms|Prof|Rev)\.?[\s.]*)+$/;
+const TWO_NAMES = /^\p{Lu}[\p{L}'’-]+(\s\p{Lu}\.){1,2}\s\p{Lu}[\p{L}'’-]+$/u;   // "Kenneth N. Taylor" is a whole person, never a last name
 function turn(p: string): { name: string; unsure: boolean } {
-  const bits = p.split(",").map(tidy).filter(Boolean);
+  let bits = p.split(",").map(tidy).filter(Boolean);
+  if (bits.length > 1) bits = bits.filter((b, i) => !i || !DEGREES.test(b));       // "Grant Cooper, M.D."
   if (bits.length === 1) return { name: bits[0], unsure: false };
   const jr = bits.length > 2 && /^(jr|sr|ii|iii|iv)\.?$/i.test(bits[bits.length - 1]) ? bits.pop()! : "";
   if (bits.length > 2) return { name: bits.join(", "), unsure: true };
   // credentials sit on the last name in CashMonkey's text: "Webster Boneham Ph.D., Sheila"
   const last = clean(bits[0]);
-  return { name: tidy(`${bits[1]} ${last} ${jr}`), unsure: false };
+  return { name: tidy(`${strip(" " + bits[1]).trim()} ${last} ${jr}`), unsure: false };
 }
 export function authorsOf(raw: string): { names: string[]; company: string; problems: string[] } {
   const names: string[] = [], problems: string[] = []; let company = "";
@@ -156,16 +165,19 @@ export function authorsOf(raw: string): { names: string[]; company: string; prob
       people = list.every((x) => words(x) >= 2) ? list                    // "Ata Karim, Robert Shoop & Michael Finnegan"
         : sides.every((s) => s.includes(",") || words(s) >= 2) ? sides : [chunk];
     }
+    // "Sarah Butler, Budd Coates, Dennis Skinner" and "Kenneth N. Taylor, George Wilson" are lists of whole names.
+    people = people.flatMap((p) => { const all = p.split(",").map(tidy).filter(Boolean), b = all.filter((x) => !DEGREES.test(x)); return b.length > 1 && b.every((x) => words(x) >= 2 && words(x) <= 4) && (b.length > 2 || all.length - b.length > 1 || b.some((x) => TWO_NAMES.test(x))) ? b : [p]; });
     for (const p of people) {
       const t = turn(p); const n = clean(t.name);
       if (!n || VARIOUS.test(n)) continue;
       if ((p.includes(",") ? SURE_COMPANY : COMPANY).test(n)) { company ||= n; continue; }
       if (t.unsure) { problems.push(`Author text is unclear: ${p}`); continue; }
-      if (words(n) < 2) { problems.push(`Only one name given: ${n}`); continue; }
+      if (words(n) < 2 && !ONE_NAME.test(n)) { problems.push(`Only one name given: ${n}`); continue; }
       if (!names.includes(n)) names.push(n);
     }
   }
-  return { names, company, problems };
+  // With other authors found, a leftover single word is not worth asking the owner about.
+  return { names, company, problems: names.length ? problems.filter((p) => !p.startsWith("Only one name")) : problems };
 }
 
 // ---- One listing -------------------------------------------------------------------------------------------------
