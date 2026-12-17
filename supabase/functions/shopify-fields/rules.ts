@@ -180,10 +180,21 @@ export function authorsOf(raw: string): { names: string[]; company: string; prob
   return { names, company, problems: names.length ? problems.filter((p) => !p.startsWith("Only one name")) : problems };
 }
 
+// ---- Media -------------------------------------------------------------------------------------------------------
+// Movies, music, tapes and games are a side line with their own part of the website (owner, 2026-12-17), so they get no author,
+// genre or place on the list. CashMonkey tags every book and audiobook "book". A printed binding or sheet music also means it isn't media.
+const MEDIA = new Set(["music", "video", "dvd", "dvd-rom", "video-cd", "vhs-tape", "audio-cd", "audio-cassette", "blu-ray", "cd-rom", "software", "video-game", "video games", "game_video"]);
+const PRINTED = new Set(["book", "hardcover", "paperback", "mass market paperback", "board book", "spiral bound", "library binding", "sheet music"]);
+export const isMedia = (tags: string[]) => tags.some((t) => MEDIA.has(t.toLowerCase())) && !tags.some((t) => PRINTED.has(flat(t)));
+
 // ---- One listing -------------------------------------------------------------------------------------------------
 export function plan(l: Listing): Outcome {
   const f: Fields = {}, lookup: string[] = [], review: string[] = [];
   const d = l.descriptionHtml || "";
+  if (isMedia(l.tags)) {
+    const fmt = formatOf(line(d, "Binding")), con = conditionOf(line(d, "Condition") || (l.tags.find((t) => conditionOf(t)) ?? ""));
+    return { fields: { ...(fmt && { format: fmt }), ...(con && { condition: con }) }, lookup, review };
+  }
   let raw = line(d, "Author/Artist");
   if (!raw) raw = (decode(d).match(/(?:^|>)\s*Book by ([^<]{3,80}?)\s*(?:<|$)/) ?? [])[1] ?? "";
   const a = authorsOf(raw);

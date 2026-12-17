@@ -97,3 +97,10 @@ test("bachelor's degrees (2026-12-17)", () => {
   assert.deepEqual(n("Jenson M.D., Christopher|Sorcher M.S., Jessica|Sorcher B.A., Rachael"), ["Christopher Jenson", "Jessica Sorcher", "Rachael Sorcher"]);
   assert.deepEqual(n("Jane Doe, B.S."), ["Jane Doe"]); assert.deepEqual(n("Ba, Mariama"), ["Mariama Ba"]); assert.deepEqual(n("B.S. Johnson"), ["B.S. Johnson"]); assert.deepEqual(n("B.A. Paris"), ["B.A. Paris"]);
 });
+import { isMedia } from "./rules.ts";
+test("media is not a book (2026-12-17)", () => {
+  for (const t of [["DVD", "Good"], ["Audio-CD", "Good", "music"], ["Good", "VHS-Tape", "video"], ["Good", "software", "Video-Game"], ["CD-ROM", "Good", "video games"], ["dvd", "Good", "Unknown-Binding"]]) assert.ok(isMedia(t), t.join());
+  for (const t of [["audio-cd", "book", "Fiction - Mystery"], ["book", "DVD", "Good"], ["Good", "tv series video on demand"], ["Art & Photography", "musical instruments", "Sheet-music", "video"], ["Acceptable", "dvd", "Paperback"], ["digital music track", "Good", "Paperback"], ["Good", "Hardcover", "home"], []]) assert.ok(!isMedia(t), t.join());
+  const o = plan(L({ title: "Step Into Reading Cookbook", tags: ["DVD", "Good", "Christian Books & Bibles"], descriptionHtml: "<br>Condition: Good<br>Author/Artist:Rod Stewart<br>Binding: DVD<br>" }));
+  assert.deepEqual([o.fields, o.lookup, o.review], [{ format: "DVD", condition: "Good" }, [], []]);
+});

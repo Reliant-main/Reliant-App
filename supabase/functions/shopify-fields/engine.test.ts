@@ -62,3 +62,7 @@ test("second try keeps what is still missing, and stops when Google's allowance 
   const a = second(rows, ps); await again(a.deps); assert.deepEqual(a.saved[0].items[0].reasons, ["NEEDS AUTHOR", "NEEDS GENRE"]); assert.equal(a.writes.length, 0);
   const b = second(rows, ps, { outOfGoogleAt: 2 }); assert.deepEqual(await again(b.deps), { tried: 1, found: 0, gone: 0 }); assert.equal(b.saved[0].items.length, 1);
 });
+test("second try takes media off the list without writing", async () => {
+  const s = second([row(1, ["NEEDS GENRE"])], { 1: { ...bare(1), tags: ["DVD", "Good"] } }, { lookup: { authors: ["A B"], categories: ["Fiction"] } });
+  await again(s.deps); assert.equal(s.writes.length, 0); assert.deepEqual(s.saved[0].items[0].reasons, []);
+});

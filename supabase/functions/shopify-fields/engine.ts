@@ -1,7 +1,7 @@
 // The loop: read a page of listings, work out the fields, and fill only the blanks.
 // WHAT IT MAY WRITE: metafieldsSet, on a product, in the "book" namespace, for the keys below. There is no other
 // write in this program, so CashMonkey's SKU, barcode, quantity, price, title, description and tags can't be changed by it.
-import { plan, finish, type Fields, type Listing, type Outcome } from "./rules.ts";
+import { plan, finish, isMedia, type Fields, type Listing, type Outcome } from "./rules.ts";
 
 export const KEYS = ["author", "genre", "subgenre", "format", "condition", "isbn"] as const;
 const LIST = "list.single_line_text_field", TEXT = "single_line_text_field";
@@ -93,6 +93,7 @@ export async function again(d: Deps & { again: AgainStore }): Promise<{ tried: n
       const r = rows[i], p = nodes[i];
       if (!p?.id) { lost.push(r.product_id); continue; }                 // sold and taken down since
       if (!d.timeLeft()) break;
+      if (isMedia(p.tags)) { out.push({ ...r, reasons: [] }); continue; }  // not a book: off the list, nothing written
       const v = p.variants.nodes[0] ?? {}, have = new Set<string>(p.metafields.nodes.map((m: any) => m.key));
       const o = plan({ id: p.id, title: p.title, descriptionHtml: p.descriptionHtml ?? "", tags: p.tags, sku: v.sku ?? "", barcodes: (v.barcodes?.nodes ?? []).map((b: any) => b.value) });
       const lookup = o.lookup.filter((k) => !have.has(k));
