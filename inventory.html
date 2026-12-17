@@ -140,6 +140,7 @@ tr:last-child td { border-bottom: 0; }
     <button type="button" role="tab" data-t="count" id="tabCount" hidden>Count</button>
     <button type="button" role="tab" data-t="adjust" id="tabAdjust" hidden>Adjust &amp; damage</button>
     <button type="button" role="tab" data-t="used">Used books <span class="n" id="nUsed"></span></button>
+    <button type="button" role="tab" data-t="vintage">Vintage <span class="n" id="nVin"></span></button>
   </nav>
 
   <section data-pane="count" style="display:contents" hidden>
@@ -254,6 +255,29 @@ tr:last-child td { border-bottom: 0; }
     <p class="how">Every used copy in stock, one row per copy, from the scanning stations. Box is the stream box the Scan Helper assigned; the tag (BE ACCEPT or SBYB) says where it goes if it doesn't sell.</p>
   </section>
 
+  <!-- VINTAGE: one row per copy, each with its own code and the source (consignor) it belongs to -->
+  <section class="panel" data-pane="vintage" hidden>
+    <div class="ph">
+      <div><h2>Vintage books</h2><span class="sub" id="vinSub"></span></div>
+      <div class="row">
+        <input type="search" class="search" id="vq" placeholder="Search title, author, year or code" aria-label="Search vintage books" autocomplete="off">
+        <label class="usort">From <select id="vsrc" aria-label="Where the books came from"><option value="">Everyone</option></select></label>
+        <label class="usort">Sort <select id="vsort" aria-label="Sort vintage books">
+          <option value="title">Title A–Z</option>
+          <option value="author">Author A–Z</option>
+          <option value="year">Oldest first</option>
+          <option value="new">Newest added</option>
+          <option value="rs">Most R’s</option>
+        </select></label>
+        <button type="button" class="btn primary" id="vinAdd" hidden>+ Add book</button>
+      </div>
+    </div>
+    <div class="chips" id="vinFilters" role="group" aria-label="Filter"></div>
+    <div class="tbl" id="vinTbl"><p class="empty">Loading…</p></div>
+    <div id="vinMore"></div>
+    <p class="how">One row per copy. In a vintage show, the operator types part of the title in Book Spotlight and picks the book; when it sells it leaves stock here, and a canceled sale puts it back.</p>
+  </section>
+
   <section class="panel" data-pane="costs" hidden>
     <div class="ph"><div><h2>Missing costs</h2><span class="sub" id="costSub"></span></div>
       <div class="row"><input type="search" class="search" id="costQ" placeholder="Search title, author or ISBN" aria-label="Search missing costs" autocomplete="off">
@@ -343,6 +367,7 @@ tr:last-child td { border-bottom: 0; }
     document.querySelectorAll("#tabs [data-t]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === S.tab)));
     document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== S.tab);
     if (S.tab === "used") usedView();
+    if (S.tab === "vintage") vinView();
     if (S.tab === "hand") renderHand(); else if (S.tab === "route") renderRoute(); else if (S.tab === "review") renderReview(); else if (S.tab === "costs") renderCosts(); else if (S.tab === "count") countView(); else if (S.tab === "adjust") adjView();
   }
   function renderHand() {
@@ -833,6 +858,94 @@ tr:last-child td { border-bottom: 0; }
   $("uq").addEventListener("input", e => { US.q = e.target.value; US.shown = 100; usedDraw(); });
   $("usort").onchange = e => { US.sort = e.target.value; US.shown = 100; usedDraw(); };
   $("usedMore").addEventListener("click", e => { if (e.target.id === "usedMoreBtn") { US.shown += 100; usedDraw(); } });
+
+  // ---------- vintage books (vintage_export; money fields only arrive for owners and managers) ----------
+  let V = null, vLoading = false;
+  const VS = { q: "", f: "in stock", src: "", sort: "title", shown: 100 };
+  const VCOND = ["Like New", "Very Good", "Good", "Acceptable"];
+  async function vinLoad() {
+    if (vLoading) return; vLoading = true;
+    const { data, error } = await sb().rpc("vintage_export");
+    vLoading = false;
+    if (error) { $("vinTbl").innerHTML = `<p class="notice bad">${esc(error.message)}</p>`; return; }
+    V = data;
+    $("vinAdd").hidden = !V.can_edit;
+    const used = new Map(V.items.map(x => [x.source, x.source_name]));
+    if (VS.src && !used.has(VS.src)) VS.src = "";
+    $("vsrc").innerHTML = `<option value="">Everyone</option>` + [...used].map(([c, n]) => `<option value="${esc(c)}"${VS.src === c ? " selected" : ""}>${esc(n)}</option>`).join("");
+    vinDraw();
+  }
+  function vinView() { if (V) vinDraw(); vinLoad(); }   // always re-read: shows sell from this list
+  const vcmp = {
+    title: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }) || a.id - b.id,
+    author: (a, b) => (a.author || "~").localeCompare(b.author || "~") || vcmp.title(a, b),
+    year: (a, b) => (a.year || 9999) - (b.year || 9999) || vcmp.title(a, b),
+    new: (a, b) => b.id - a.id,
+    rs: (a, b) => b.rs - a.rs || vcmp.title(a, b)
+  };
+  const VSTAT = { "in stock": "In stock", sold: "Sold", removed: "Removed" };
+  function vinDraw() {
+    if (!V) return;
+    const words = VS.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const base = V.items.filter(x => (!VS.src || x.source === VS.src) && words.every(w => [x.title, x.author, x.year, x.code, x.notes, x.condition].join(" ").toLowerCase().includes(w)));
+    $("nVin").textContent = int(V.items.filter(x => x.status === "in stock").length);
+    $("vinFilters").innerHTML = [...Object.entries(VSTAT), ["", "All"]].map(([k, l]) => `<button type="button" data-vf="${k}" aria-pressed="${VS.f === k}">${l}<span class="n">${int(base.filter(x => !k || x.status === k).length)}</span></button>`).join("");
+    const list = base.filter(x => !VS.f || x.status === VS.f).sort(vcmp[VS.sort]);
+    $("vinSub").textContent = `${int(list.length)} book${list.length === 1 ? "" : "s"}`;
+    $("vinTbl").innerHTML = list.length ? `<table><thead><tr><th class="plain">Title</th><th class="plain num hide-sm">Year</th><th class="plain hide-sm">Condition</th><th class="plain hide-sm">From</th><th class="plain num">Minimum</th><th class="plain num">R’s</th><th class="plain">Status</th></tr></thead><tbody>${
+      list.slice(0, VS.shown).map(x => `<tr class="trow" tabindex="0" data-vid="${x.id}"><td><div class="t">${esc(x.title)}</div><div class="a">${esc([x.author, x.code].filter(Boolean).join(" · "))}</div>${x.notes ? `<div class="a">${esc(x.notes)}</div>` : ""}</td>
+        <td class="num hide-sm">${x.year || "–"}</td><td class="hide-sm">${esc(x.condition || "–")}</td><td class="hide-sm">${esc(x.source_name)}</td>
+        <td class="num">${x.min != null ? money(+x.min) : "–"}</td><td class="num">${x.rs ? int(x.rs) : "–"}</td>
+        <td><span class="pill${x.status === "in stock" ? " ok" : ""}">${VSTAT[x.status]}</span>${x.sold_on ? `<div class="a">${dfmt(x.sold_on)}${x.sold_price != null ? " · " + money(+x.sold_price) : ""}</div>` : ""}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="empty">${V.items.length ? "No vintage books match." : "No vintage books yet."}</p>`;
+    $("vinMore").innerHTML = list.length > VS.shown ? `<button type="button" class="btn" id="vinMoreBtn">Show ${int(Math.min(100, list.length - VS.shown))} more</button>` : "";
+  }
+  function vinOpen(id) {   // id null = add a book
+    const x = id == null ? { title: "", source: "DR-BAKER", status: "in stock" } : V.items.find(i => i.id === id); if (!x) return;
+    const ed = V.can_edit, add = id == null, hist = x.sold_on ? `<p class="how">Sold ${dfmt(x.sold_on)} in ${esc(x.sold_show)}${x.sold_price != null ? ` for ${money(+x.sold_price)}${x.sold_share != null ? `; ${esc(x.source_name)}’s share is ${money(+x.sold_share)}` : ""}` : ""}.</p>` : "";
+    const cons = c => { const z = V.sources.find(y => y.code === c); return z && z.share != null ? z : null; };
+    const inp = (k, lab, val, extra = "") => `<label class="fld">${lab}<input id="v_${k}" value="${esc(val ?? "")}" ${extra}></label>`;
+    $("drawerCard").innerHTML = `<div><button type="button" class="btn" id="closeD">✕ Close</button></div>
+      <div><span class="eyebrow">${add ? "Vintage" : esc(x.code)}</span><h2>${add ? "Add a vintage book" : esc(x.title)}</h2>${add ? "" : `<div class="sub">${esc([x.author, x.year, x.source_name].filter(Boolean).join(" · "))}</div>`}</div>${hist}
+      ${ed ? `${inp("title", "Title", x.title, 'autocomplete="off"')}${inp("author", "Author", x.author, 'autocomplete="off"')}
+        <div class="grid2">${inp("year", "Year", x.year, 'inputmode="numeric" maxlength="4"')}
+          <label class="fld">Condition<select id="v_condition"><option value="">Not set</option>${[...new Set([...VCOND, x.condition].filter(Boolean))].map(c => `<option${c === x.condition ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+          ${inp("min", "Minimum price (optional)", x.min, 'inputmode="decimal"')}
+          <label class="fld">Came from<select id="v_source"${x.status === "sold" ? " disabled" : ""}>${V.sources.concat(V.sources.some(z => z.code === x.source) ? [] : [{ code: x.source, name: x.source_name }]).map(z => `<option value="${esc(z.code)}"${z.code === x.source ? " selected" : ""}>${esc(z.name)}${z.share != null ? ` (gets ${Math.round(z.share * 100)}%)` : ""}</option>`).join("")}</select></label>
+          <label class="fld" id="v_paidL"${cons(x.source) ? " hidden" : ""}>What we paid<input id="v_paid" value="${esc(x.paid ?? "")}" inputmode="decimal"></label>
+          ${add ? inp("copies", "Copies", 1, 'inputmode="numeric"') : x.status === "sold" ? "" : `<label class="fld">Status<select id="v_status"><option value="in stock"${x.status === "in stock" ? " selected" : ""}>In stock</option><option value="removed"${x.status === "removed" ? " selected" : ""}>Removed (returned, lost, given away)</option></select></label>`}</div>
+        ${inp("notes", "Notes", x.notes)}
+        <div class="row"><button type="button" class="btn primary" id="vSave">${add ? "Add" : "Save"}</button><span id="vMsg"></span></div>
+        ${add ? `<p class="how">Each copy gets its own code.</p>` : ""}`
+      : `<table class="calc"><tbody>${[["Condition", x.condition], ["Minimum price", x.min != null ? money(+x.min) : ""], ["Status", VSTAT[x.status]], ["R’s in shows", x.rs || 0], ["Notes", x.notes]].map(([a, b]) => `<tr><td>${a}</td><td class="num">${esc(b === "" || b == null ? "–" : b)}</td></tr>`).join("")}</tbody></table>`}`;
+    $("drawer").hidden = false; (ed ? $("v_title") : $("closeD")).focus();
+    if (!ed) return;
+    $("v_source").onchange = e => { $("v_paidL").hidden = !!cons(e.target.value); };
+    $("vSave").onclick = async () => {
+      const g = k => $("v_" + k) ? $("v_" + k).value.trim() : "", p = { title: g("title"), author: g("author"), condition: g("condition"), notes: g("notes"), source: g("source") };
+      if (!p.title) { $("vMsg").innerHTML = bad("Type the title."); return; }
+      if (g("year") && !(/^\d{4}$/.test(g("year")) && +g("year") >= 1400 && +g("year") <= new Date().getFullYear() + 1)) { $("vMsg").innerHTML = bad("Type the year as 4 digits, or leave it blank."); return; }
+      p.year = g("year");
+      for (const k of ["min", "paid"]) { p[k] = ""; if (k === "paid" && cons(p.source)) continue; if (g(k)) { const n = numv(g(k)); if (!(n >= 0)) { $("vMsg").innerHTML = bad("Type prices like 8 or 8.50."); return; } p[k] = String(n); } }
+      if (add) { const n = +g("copies"); if (!(Number.isInteger(n) && n >= 1 && n <= 200)) { $("vMsg").innerHTML = bad("Type how many copies."); return; } p.copies = n; } else { p.id = x.id; p.status = g("status"); }
+      $("vSave").disabled = true;
+      const { data, error } = add ? await sb().rpc("vintage_add", { p_items: [p] }) : await sb().rpc("vintage_save", { p });
+      $("vSave").disabled = false;
+      if (error) { $("vMsg").innerHTML = bad(error.message); return; }
+      await vinLoad();
+      if (!add) { closeDrawer(); return; }
+      vinOpen(null); $("vMsg").innerHTML = okm(`Added ${p.title} as ${data.codes.join(", ")}`);   // ready for the next one
+      $("v_source").value = p.source; $("v_source").onchange({ target: $("v_source") });
+    };
+  }
+  $("vq").addEventListener("input", e => { VS.q = e.target.value; VS.shown = 100; vinDraw(); });
+  $("vsort").onchange = e => { VS.sort = e.target.value; vinDraw(); };
+  $("vsrc").onchange = e => { VS.src = e.target.value; VS.shown = 100; vinDraw(); };
+  $("vinAdd").onclick = () => vinOpen(null);
+  $("vinFilters").addEventListener("click", e => { const b = e.target.closest("[data-vf]"); if (b) { VS.f = b.dataset.vf; VS.shown = 100; vinDraw(); } });
+  $("vinTbl").addEventListener("click", e => { const r = e.target.closest("[data-vid]"); if (r) vinOpen(+r.dataset.vid); });
+  $("vinTbl").addEventListener("keydown", e => { if (e.key === "Enter") { const r = e.target.closest("[data-vid]"); if (r) vinOpen(+r.dataset.vid); } });
+  $("vinMore").addEventListener("click", e => { if (e.target.id === "vinMoreBtn") { VS.shown += 100; vinDraw(); } });
 
   $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.tab = b.dataset.t; render(); });
   $("kpis").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return; const g = b.dataset.go;

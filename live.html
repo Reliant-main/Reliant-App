@@ -742,6 +742,13 @@ body.tableMode .entry-row { grid-template-columns: minmax(0, 2fr) minmax(110px, 
 body.tableMode #btnRej, body.tableMode .rejbar { display: none !important; }
 .btn.on { background: var(--gilt); color: var(--on-accent); border-color: var(--gilt); font-weight: 600; }
 .pending { font-size: 15px; color: var(--paper); min-height: 22px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vinres { list-style: none; margin: 0; padding: 0; border: 1px solid var(--gilt); border-radius: 8px; max-height: 320px; overflow-y: auto; }
+.vinres li { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--rule); }
+.vinres li:last-child { border-bottom: 0; }
+.vinres li.sel, .vinres li:hover { background: var(--cloth-3); }
+.vinres li.sel { box-shadow: inset 4px 0 0 var(--gilt); }
+.vinres small { display: block; font: 12px var(--f-mono); color: var(--paper-dim); }
+.vinres .hd { cursor: default; background: none; font: 12px var(--f-mono); color: var(--paper-dim); }
 .pending .chip { font: 13px var(--f-mono); background: var(--cloth-3); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px; }
 .pending .warn { color: var(--warn-ink); }
 .pending button { font: 600 13px var(--f-ui); }
@@ -1085,6 +1092,7 @@ body.mode-display #btnHome2 { display: none !important; }
         <button class="btn" id="rejClose" type="button">Done</button>
         <div class="rejlog" id="rejLog" aria-live="polite"></div>
       </div>
+      <ul class="vinres" id="vinRes" role="listbox" aria-label="Vintage books that match" hidden></ul>
       <div class="pending" id="pending">Start a show to begin logging sales.</div>
       <label class="check" data-hide="tvSell"><input type="checkbox" id="tvSell"> A price with no scanned book goes to the book on the TV <span id="tvSellNote" style="color:var(--paper-dim)"></span></label>
       <label class="check" data-hide="autoNext"><input type="checkbox" id="autoNext"> After logging the book on the TV, move to the next playlist book</label>
@@ -3239,7 +3247,7 @@ body.mode-display #btnHome2 { display: none !important; }
     const on = !!S.show;
     $("showName").innerHTML = on ? esc((SFX ? "Studio " + STUDIO + " · " : "") + S.show.sourceTab + (S.show.kind === "used" ? " · Used" : S.show.kind === "vintage" ? " · Vintage" : "") + (S.show.cubbyStart ? " · Cubbies from " + S.show.cubbyStart : "")) + (S.show.real ? `<span class="rehTag realTag">${/^TEST/.test(S.show.sourceTab) ? "Test · saving" : "Saving"}</span>` : '<span class="rehTag">Practice</span>') : "No show running";
     document.body.classList.toggle("usedShow", on && isUsedKind(S.show.kind));
-    if (on && isUsedKind(S.show.kind)) { if (saleMode === "table") setSaleMode("single"); loadUsedSources(); drawUsedBar(); }
+    if (on && isUsedKind(S.show.kind)) { if (saleMode === "table") setSaleMode("single"); loadUsedSources(); drawUsedBar(); vinLoad(); }
     else document.body.classList.remove("speedOn");
     $("showName").classList.toggle("off", !on);
     $("btnStartShow").hidden = on; $("btnPlatform").hidden = !on; $("btnEndShow").hidden = !on;
@@ -3833,7 +3841,7 @@ body.mode-display #btnHome2 { display: none !important; }
     if (S.pending) {
       const pc = isUsedShow() ? lcCode(S.pending[0] && S.pending[0].isbn) : "";
       const pt = pc ? lcOf(pc) : null;
-      setPending(`<span class="chip">${esc(itemLabel(S.pending[0]))}</span>${isUsedShow() ? usedHistory(S.pending[0]) : ""} type the price and press Enter (or R for no sale) · Esc cancels${tsWaitNote()}${pc ? lcLine(pc) : ""}${pt && pt.on_hand ? ` <button class="btn" type="button" id="lcPend">${pt.last ? "Not its last show" : "Last show for this book"}</button>` : ""}`);
+      setPending(`<span class="chip">${esc(itemLabel(S.pending[0]))}</span>${vinCode(S.pending[0]) ? ` <span>${esc(vinMeta(vinCode(S.pending[0])))}</span>` : ""}${isUsedShow() ? usedHistory(S.pending[0]) : ""} type the price and press Enter (or R for no sale) · Esc cancels${tsWaitNote()}${pc ? lcLine(pc) : ""}${pt && pt.on_hand ? ` <button class="btn" type="button" id="lcPend">${pt.last ? "Not its last show" : "Last show for this book"}</button>` : ""}`);
       if ($("lcPend")) $("lcPend").onclick = () => { lcMark(pc, !(pt && pt.last)); $("salePrice").focus(); };
       if (pc && !LC.asked.has(pc)) lcSoon();
       return;
@@ -4055,7 +4063,63 @@ body.mode-display #btnHome2 { display: none !important; }
     if (bs.length) return { ...itemOfBook(bs[0]), many: bs.length > 1 };
     return null;
   }
+  // ---------- vintage inventory: in a vintage show, typing part of a title lists the matching books in stock ----------
+  // Picking one puts its code (DB-0001) on the sale, and the database gives the sale that book's consignor and takes
+  // the copy out of stock. Nothing is ever picked by guessing: Enter opens the list, Enter again (or a click) picks.
+  const VIN = { items: [], at: 0, busy: false, sel: -1, box: null, shown: [] };
+  const vinOn = () => !!(S.show && S.show.kind === "vintage" && tsSb());
+  async function vinLoad(force) {
+    if (!vinOn() || VIN.busy || (!force && Date.now() - VIN.at < 60000)) return;
+    VIN.busy = true;
+    try { const { data, error } = await tsSb().rpc("vintage_export"); if (!error && data) { VIN.items = data.items || []; VIN.at = Date.now(); } } catch {}
+    VIN.busy = false;
+  }
+  const vinSold = () => new Set(S.sales.filter(x => !x.noSale && !x.rejected).flatMap(x => (x.items || []).map(i => i.isbn)));
+  const vinCode = it => vinOn() && it && it.isbn ? VIN.items.find(x => x.code === String(it.isbn).toUpperCase()) || null : null;
+  function vinItem(val) {
+    const c = String(val || "").trim().toUpperCase(), x = vinOn() ? VIN.items.find(v => v.code === c) : null;
+    return x ? { isbn: x.code, title: x.title, author: x.author || "", gr: "", cost: "", found: true, used: true, src: x.source, cond: x.condition || "", vin: true } : null;
+  }
+  function vinMatches(val) {
+    const q = norm(val); if (!vinOn() || q.length < 2 || !/[a-z]/.test(q)) return [];
+    const words = q.split(" "), sold = vinSold();
+    return VIN.items.filter(x => x.status !== "removed" && !sold.has(x.code) && (x.status === "in stock") && words.every(w => norm(`${x.title} ${x.author || ""} ${x.year || ""} ${x.code}`).includes(w)))
+      .sort((a, b) => (norm(b.title).startsWith(q) - norm(a.title).startsWith(q)) || a.title.localeCompare(b.title, undefined, { numeric: true }) || a.id - b.id);
+  }
+  const vinMeta = x => [x.author, x.year, x.condition, x.code, x.source_name, x.min != null ? "minimum " + money(+x.min) : "", x.notes].filter(Boolean).join(" · ");
+  function vinHide() { $("vinRes").hidden = true; $("vinRes").innerHTML = ""; VIN.sel = -1; VIN.box = null; VIN.shown = []; }
+  function vinDraw(box) {
+    const all = vinMatches(box.value); if (!all.length) { vinHide(); return; }
+    VIN.box = box; VIN.shown = all.slice(0, 12); if (VIN.sel > VIN.shown.length) VIN.sel = -1;
+    $("vinRes").innerHTML = `<li class="hd">${VIN.sel < 0 ? "Vintage books in stock. Press Enter to choose from the list." : "↑ ↓ to move, Enter to pick, Esc to close."}${all.length > 12 ? ` Showing 12 of ${all.length}; type more of the title.` : ""}</li>`
+      + VIN.shown.map((x, i) => `<li role="option" data-i="${i}" class="${VIN.sel === i ? "sel" : ""}" aria-selected="${VIN.sel === i}">${esc(x.title)}<small>${esc(vinMeta(x))}</small></li>`).join("")
+      + `<li role="option" data-i="${VIN.shown.length}" class="${VIN.sel === VIN.shown.length ? "sel" : ""}" aria-selected="${VIN.sel === VIN.shown.length}">None of these<small>log "${esc(box.value.trim())}" as typed, with the Source box</small></li>`;
+    $("vinRes").hidden = false;
+    const el = $("vinRes").querySelector(".sel"); if (el) el.scrollIntoView({ block: "nearest" });
+  }
+  function vinTake(i) { const b = VIN.box, x = VIN.shown[i]; if (b && x) b.value = x.code; vinHide(); return b; }
+  ["saleScan", "rejScan"].forEach(id => {
+    const b = $(id);
+    b.addEventListener("input", () => { VIN.sel = -1; vinLoad(); if (vinOn()) vinDraw(b); });
+    // runs before the box's own Enter handler: it either swaps the typed words for the chosen code, or holds Enter back until one is chosen
+    b.addEventListener("keydown", e => {
+      if (!vinOn() || $("vinRes").hidden || VIN.box !== b) return;
+      const n = VIN.shown.length + 1;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); VIN.sel = e.key === "ArrowDown" ? (VIN.sel + 1) % n : (VIN.sel <= 0 ? n - 1 : VIN.sel - 1); vinDraw(b); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); vinHide(); b.value = ""; }
+      else if (e.key === "Enter") {
+        if (VIN.sel < 0) { e.preventDefault(); e.stopImmediatePropagation(); VIN.sel = 0; vinDraw(b); }
+        else vinTake(VIN.sel);
+      }
+    }, true);
+  });
+  $("vinRes").addEventListener("mousedown", e => e.preventDefault());   // keep the typing box focused
+  $("vinRes").addEventListener("click", e => {
+    const li = e.target.closest("[data-i]"); if (!li) return;
+    const b = vinTake(+li.dataset.i); if (b) { b.focus(); b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }
+  });
   function usedItem(val) {
+    const vi = vinItem(val); if (vi) return vi;
     const it = lookupIsbn(val); if (it) return { ...it, used: true };
     const ft = findTyped(val); if (ft) return { ...ft, used: true };
     const t = String(val || "").trim(); if (!t) return null;
@@ -4068,6 +4132,10 @@ body.mode-display #btnHome2 { display: none !important; }
     // a book seen earlier tonight (a re-run or the speed round) keeps the condition, genre and source it had then
     const earlier = it => { const k = ukey(it); for (let i = S.sales.length - 1; i >= 0; i--) { const x = (S.sales[i].items || []).find(y => y.used && ukey(y) === k); if (x) return x; } return null; };
     const out = items.map(it => {
+      if (it.vin) {   // a book from the vintage inventory brings its own source and condition
+        const vc = (usedSources.find(x => x.name === it.src) || {}).cost;
+        return { ...it, used: true, cond: it.cond || $("uCond").value, genre: $("uGenre").value, cost: isFinite(vc) ? vc.toFixed(2) : "", rnd: S.show.speed ? "Speed" : "Main" };
+      }
       const e = earlier(it);
       if (e) return { ...it, used: true, cond: e.cond || $("uCond").value, genre: $("uGenre").value || e.genre || "", src: e.src || src, cost: e.cost || (isFinite(sc) ? sc.toFixed(2) : ""), rnd: S.show.speed ? "Speed" : "Main" };
       return { ...it, used: true, cond: $("uCond").value, genre: $("uGenre").value, src, cost: isFinite(sc) ? sc.toFixed(2) : (it.cost || ""), rnd: S.show.speed ? "Speed" : "Main" };
