@@ -31,7 +31,7 @@ begin
      or t.product_id in (select (i->>'product_id')::bigint from jsonb_array_elements(items) i where jsonb_array_length(i->'reasons') = 0));
   update public.shopify_fields_items t set proposed = i->'proposed', reasons = array(select jsonb_array_elements_text(i->'reasons')), checked_at = now(), updated_at = now()
     from jsonb_array_elements(items) i where t.product_id = (i->>'product_id')::bigint and t.status = 'review';
-  update public.shopify_fields_state set again_left = greatest(0, again_left - jsonb_array_length(items) - cardinality(gone)) where id;
+  update public.shopify_fields_state set again_left = greatest(0, again_left - jsonb_array_length(items) - cardinality(gone)) where id and again_left is not null;   -- greatest() ignores nulls: null must stay null
 end $$;
 revoke all on function public.shopify_fields_save(jsonb, jsonb), public.shopify_fields_again_next(integer), public.shopify_fields_again_save(jsonb, bigint[]) from public, anon, authenticated;
 grant execute on function public.shopify_fields_save(jsonb, jsonb), public.shopify_fields_again_next(integer), public.shopify_fields_again_save(jsonb, bigint[]) to service_role;
