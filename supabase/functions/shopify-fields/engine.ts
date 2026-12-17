@@ -1,7 +1,7 @@
 // The loop: read a page of listings, work out the fields, and fill only the blanks.
 // WHAT IT MAY WRITE: metafieldsSet, on a product, in the "book" namespace, for the keys below. There is no other
 // write in this program, so CashMonkey's SKU, barcode, quantity, price, title, description and tags can't be changed by it.
-import { plan, finish, isMedia, type Fields, type Listing, type Outcome } from "./rules.ts";
+import { plan, finish, isMedia, GENRES, type Fields, type Listing, type Outcome } from "./rules.ts";
 
 export const KEYS = ["author", "genre", "subgenre", "format", "condition", "isbn"] as const;
 const LIST = "list.single_line_text_field", TEXT = "single_line_text_field";
@@ -113,4 +113,29 @@ export async function again(d: Deps & { again: AgainStore }): Promise<{ tried: n
     if (!out.length && !lost.length) break;
   }
   return { tried, found, gone };
+}
+
+// ---- Approved suggestions ------------------------------------------------------------------------------------------
+// Genres (and now and then an author or subgenre) the owner approved outside the App, waiting in shopify_fields_items.suggest.
+export type Suggested = Again & { suggest: { genre?: string; subgenre?: string; author?: string[] } };
+export async function applySuggested(d: Deps & { suggested: { next(n: number): Promise<Suggested[]> }; again: AgainStore }): Promise<number> {
+  let done = 0;
+  while (d.timeLeft()) {
+    const rows = await d.suggested.next(40); if (!rows.length) break;
+    const nodes: any[] = (await d.gql(READ_IDS, { ids: rows.map((r) => `gid://shopify/Product/${r.product_id}`) })).nodes;
+    const out: Again[] = [], lost: number[] = [], groups: Input[][] = [];
+    rows.forEach((r, i) => {
+      const p = nodes[i]; if (!p?.id) { lost.push(r.product_id); return; }
+      const have = new Set<string>(p.metafields.nodes.map((m: any) => m.key)), s = r.suggest, f: Fields = {};
+      if (s.genre && GENRES.includes(s.genre) && !have.has("genre")) { f.genre = s.genre; if (s.subgenre) f.subgenre = s.subgenre; }
+      if (s.author?.length && !have.has("author")) f.author = s.author;
+      const inputs = inputsFor(p.id, f, have); if (inputs.length) { groups.push(inputs); done++; }
+      const solved = (k: "author" | "genre") => have.has(k) || !!f[k];
+      const reasons = r.reasons.filter((x) => !(x === NEEDS.genre && solved("genre")) && !((x === NEEDS.author || /^(Only one name given|Author text is unclear)/.test(x)) && solved("author")));
+      out.push({ product_id: r.product_id, proposed: { ...r.proposed, ...f }, reasons });
+    });
+    await write(d.gql, groups);
+    await d.again.save(out, lost);
+  }
+  return done;
 }

@@ -66,3 +66,14 @@ test("second try takes media off the list without writing", async () => {
   const s = second([row(1, ["NEEDS GENRE"])], { 1: { ...bare(1), tags: ["DVD", "Good"] } }, { lookup: { authors: ["A B"], categories: ["Fiction"] } });
   await again(s.deps); assert.equal(s.writes.length, 0); assert.deepEqual(s.saved[0].items[0].reasons, []);
 });
+import { applySuggested } from "./engine.ts";
+test("approved suggestions fill blanks only, and what's answered comes off the list", async () => {
+  const r = (id: number, reasons: string[], suggest: any) => ({ ...row(id, reasons), suggest });
+  const rows = [r(1, ["NEEDS GENRE"], { genre: "Travel" }), r(2, ["NEEDS AUTHOR", "NEEDS GENRE"], { genre: "History" }), r(3, ["NEEDS GENRE"], { genre: "Travel" }), r(4, ["NEEDS GENRE"], { genre: "Nonsense" }), r(5, ["NEEDS GENRE"], { genre: "Travel" }), r(6, ["NEEDS AUTHOR", "NEEDS GENRE"], { genre: "Fiction", subgenre: "Science Fiction", author: ["Michael J. Dodge"] })];
+  const s = second(rows, { 1: bare(1), 2: bare(2), 3: bare(3, ["genre"]), 4: bare(4), 6: bare(6) });
+  let given = false; s.deps.suggested = { next: async () => given ? [] : (given = true, rows) };
+  assert.equal(await applySuggested(s.deps), 3);
+  assert.deepEqual(s.writes.map((m) => `${m.ownerId.split("/").pop()} ${m.key} ${m.value}`), ["1 genre Travel", "2 genre History", '6 author ["Michael J. Dodge"]', "6 genre Fiction", "6 subgenre Science Fiction"]);
+  assert.ok(s.writes.every((m) => m.compareDigest === null));
+  assert.deepEqual(s.saved[0].items.map((x: any) => x.reasons), [[], ["NEEDS AUTHOR"], [], ["NEEDS GENRE"], []]); assert.deepEqual(s.saved[0].gone, [5]);
+});
