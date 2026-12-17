@@ -91,3 +91,9 @@ test("author lines from 800 listings (2026-12-16)", () => {
   assert.equal(authorsOf("Scholastic").company, "Scholastic"); assert.deepEqual(authorsOf("Scholastic").problems, []); assert.deepEqual(authorsOf("Andrew Clements|Yoshi").problems, []); assert.equal(authorsOf("Erickson").problems.length, 1);
   assert.deepEqual(n("Homer Hickam"), ["Homer Hickam"]); assert.deepEqual(n("Emma Brooks"), ["Emma Brooks"]);
 });
+test("bachelor's degrees (2026-12-17)", () => {
+  const n = (raw: string) => authorsOf(raw).names;
+  assert.deepEqual(n("LaFleur Brooks RN  BEd, Myrna|LaFleur Brooks MEd  MA, Danielle"), ["Myrna LaFleur Brooks", "Danielle LaFleur Brooks"]);
+  assert.deepEqual(n("Jenson M.D., Christopher|Sorcher M.S., Jessica|Sorcher B.A., Rachael"), ["Christopher Jenson", "Jessica Sorcher", "Rachael Sorcher"]);
+  assert.deepEqual(n("Jane Doe, B.S."), ["Jane Doe"]); assert.deepEqual(n("Ba, Mariama"), ["Mariama Ba"]); assert.deepEqual(n("B.S. Johnson"), ["B.S. Johnson"]); assert.deepEqual(n("B.A. Paris"), ["B.A. Paris"]);
+});

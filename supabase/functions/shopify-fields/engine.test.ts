@@ -38,3 +38,27 @@ test("no subgenre where a different genre was already set", async () => {
   assert.ok(!s.calls[0].m.some((m: any) => m.key === "subgenre" || m.key === "genre"));
 });
 test("refuses anything that isn't a product", () => assert.throws(() => inputsFor("gid://shopify/ProductVariant/1", { genre: "Fiction" }, new Set())));
+import { again } from "./engine.ts";
+function second(rows: any[], products: Record<number, any>, o: { lookup?: any; outOfGoogleAt?: number } = {}) {
+  const writes: any[] = [], saved: any[] = []; let left = [...rows], looks = 0, off = false;
+  const gql = async (q: string, v: any) => { if (q.startsWith("query")) return { nodes: v.ids.map((id: string) => products[+id.split("/").pop()!] ?? null) }; writes.push(...v.m); return { metafieldsSet: { userErrors: [] } }; };
+  const deps: any = { gql, timeLeft: () => true, now: () => 0, outsideOk: () => !off, store: { save: async () => {} },
+    lookup: async (i: string) => { if (++looks === o.outOfGoogleAt) off = true; return o.lookup ?? null; },
+    again: { next: async (n: number) => left.slice(0, n), save: async (items: any[], gone: number[]) => { saved.push({ items, gone }); const d = [...items.map((x) => x.product_id), ...gone]; left = left.filter((r) => !d.includes(r.product_id)); } } };
+  return { deps, writes, saved };
+}
+const bare = (id: number, have: string[] = []) => ({ ...P(id, have), tags: ["book", "Good"], descriptionHtml: "x<br>Author/Artist:Cullinan<br>Binding: Paperback<br>" });
+const row = (id: number, reasons: string[]) => ({ product_id: id, proposed: { isbn: "0399155481" }, reasons });
+test("second try fills only blank author and genre, and keeps other notes", async () => {
+  const s = second([row(1, ["Only one name given: Cullinan", "NEEDS AUTHOR", "NEEDS GENRE"]), row(2, ["NEEDS GENRE", "a note"]), row(3, ["NEEDS GENRE"])],
+    { 1: bare(1), 2: bare(2, ["author", "genre"]) }, { lookup: { authors: ["Mary Cullinan"], categories: ["Juvenile Fiction"] } });
+  assert.deepEqual(await again(s.deps), { tried: 2, found: 1, gone: 1 });
+  assert.deepEqual(s.writes.map((m) => [m.ownerId.split("/").pop(), m.key, m.value, m.compareDigest]), [["1", "author", '["Mary Cullinan"]', null], ["1", "genre", "Children's Books", null]]);
+  assert.deepEqual(s.saved[0].gone, [3]); assert.deepEqual(s.saved[0].items[0].reasons, ['Genre "Children\'s Books" came from an outside book site']);
+  assert.deepEqual(s.saved[0].items[1].reasons, ["a note"]);                 // answered elsewhere: nothing written over it
+});
+test("second try keeps what is still missing, and stops when Google's allowance runs out", async () => {
+  const rows = [1, 2, 3].map((i) => row(i, ["NEEDS AUTHOR", "NEEDS GENRE"])), ps = { 1: bare(1), 2: bare(2), 3: bare(3) };
+  const a = second(rows, ps); await again(a.deps); assert.deepEqual(a.saved[0].items[0].reasons, ["NEEDS AUTHOR", "NEEDS GENRE"]); assert.equal(a.writes.length, 0);
+  const b = second(rows, ps, { outOfGoogleAt: 2 }); assert.deepEqual(await again(b.deps), { tried: 1, found: 0, gone: 0 }); assert.equal(b.saved[0].items.length, 1);
+});

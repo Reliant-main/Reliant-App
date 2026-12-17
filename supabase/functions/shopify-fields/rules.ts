@@ -116,7 +116,7 @@ const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s.'’-])(\p{L})/
 const once = (s: string) => { const w = s.replace(/,/g, " ").split(/\s+/).filter(Boolean), h = w.length / 2; return h >= 2 && h % 1 === 0 && w.slice(0, h).join(" ").toLowerCase() === w.slice(h).join(" ").toLowerCase() ? w.slice(0, h).join(" ") : s; };
 // Degrees after a name, and written-out ones before it ("M.S., M.A. Mary Ellen Copeland"; "J.D. Robb" is left alone).
 function strip(s: string): string {
-  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(P[Hh]\.?\s?D\.?|M\.?D\.?|E[Dd]\.?D\.?|M\.?Ed\.?|D\.?D\.?S\.?|Psy\.?D\.?|MSN|M\.?S\.?|MA|M\.A\.?|MBA|CN|APRN|GNP|GCNS|BC-GNP|BC|FNP|RN|RD|MSW|LCSW|LMFT|LPC|DVM|MPH|RA|AIA|CPA|CFP|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
+  for (let was = ""; was !== s;) { was = s; s = s.replace(/[\s,]+(P[Hh]\.?\s?D\.?|M\.?D\.?|E[Dd]\.?D\.?|M\.?Ed\.?|D\.?D\.?S\.?|Psy\.?D\.?|MSN|BSN|B\.?\s?Ed\.?|B\.?S\.?|BA|B\.A\.?|M\.?S\.?|MA|M\.A\.?|MBA|CN|APRN|GNP|GCNS|BC-GNP|BC|FNP|RN|RD|MSW|LCSW|LMFT|LPC|DVM|MPH|RA|AIA|CPA|CFP|JD|Esq\.?|Mr\.?|Mrs\.?|Ms\.?)\s*$/, ""); }
   return s.replace(/^((M\.S|M\.A|M\.D|J\.D|Ph\.D|Ed\.D|M\.Ed)\.?,?\s+)+(?=\p{Lu}\p{Ll}+\s+\S)(?!(Van|Von|De|Del|La|Le|Mac|Mc)\s)/u, "");
 }
 const ONE_NAME = /^(avi|radclyffe|colette|voltaire|plato|homer|aesop|sapphire|zane|sophocles|ovid|virgil|aristotle|euripides|stendhal|saki|hergé|confucius|rumi|molière|moliere|mencius|epictetus|plutarch|herodotus)$/i;
@@ -142,7 +142,7 @@ function companyName(chunk: string): string {
 }
 const words = (s: string) => tidy(s).split(" ").filter(Boolean).length;
 // "Last, First" turned round. "Last, First, Jr." keeps its ending last.
-const DEGREES = /^((Ph\.?\s?D|M\.?\s?D|Ed\.?D|D\.?D\.?S|Psy\.?D|Th\.?D|D\.?O|D\.?Min|M\.?S\.?W|M\.?S|M\.?A|M\.?B\.?A|M\.?Ed|M\.?Div|M\.?P\.?H|R\.?N|R\.?D|MSN|APRN|GNP|BC|FNP|LCSW|LPC|LMFT|DVM|C\.?P\.?A|J\.?D|Esq|CFP|FACS|Dr|Mr|Mrs|Ms|Prof|Rev)\.?[\s.]*)+$/;
+const DEGREES = /^((Ph\.?\s?D|M\.?\s?D|Ed\.?D|D\.?D\.?S|Psy\.?D|Th\.?D|D\.?O|D\.?Min|M\.?S\.?W|M\.?S|M\.?A|B\.?S|B\.?A|B\.?Ed|BSN|M\.?B\.?A|M\.?Ed|M\.?Div|M\.?P\.?H|R\.?N|R\.?D|MSN|APRN|GNP|BC|FNP|LCSW|LPC|LMFT|DVM|C\.?P\.?A|J\.?D|Esq|CFP|FACS|Dr|Mr|Mrs|Ms|Prof|Rev)\.?[\s.]*)+$/;
 const TWO_NAMES = /^\p{Lu}[\p{L}'’-]+(\s\p{Lu}\.){1,2}\s\p{Lu}[\p{L}'’-]+$/u;   // "Kenneth N. Taylor" is a whole person, never a last name
 function turn(p: string): { name: string; unsure: boolean } {
   let bits = p.split(",").map(tidy).filter(Boolean);

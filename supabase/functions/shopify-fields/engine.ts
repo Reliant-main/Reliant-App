@@ -12,10 +12,10 @@ const WRITE = `mutation($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: 
 
 export type Gql = (query: string, variables: object) => Promise<any>;
 export type Found = { authors: string[]; categories: string[] } | null;
-export type Item = { product_id: number; title: string; sku: string; status: "preview" | "review"; proposed: Fields; reasons: string[] };
+export type Item = { product_id: number; title: string; sku: string; status: "preview" | "review"; proposed: Fields; reasons: string[]; checked?: boolean };
 export type State = { mode: "off" | "preview" | "write"; last_id: number; remaining: number | null };
 export type Store = { save(items: Item[], s: { last_id: number; seen: number; filled: number; skipped: number; remaining: number | null }): Promise<void> };
-export type Deps = { gql: Gql; store: Store; lookup(isbn: string): Promise<Found>; timeLeft(): boolean; now(): number };
+export type Deps = { gql: Gql; store: Store; lookup(isbn: string): Promise<Found>; timeLeft(): boolean; now(): number; outsideOk?(): boolean };
 
 type Input = { ownerId: string; namespace: "book"; key: string; type: string; value: string; compareDigest: null };
 export function inputsFor(id: string, f: Fields, have: Set<string>): Input[] {
@@ -62,7 +62,7 @@ export async function run(s: State, d: Deps): Promise<State & { seen: number; fi
       if (was && was !== o.fields.genre) delete o.fields.subgenre;
       const inputs = inputsFor(p.id, o.fields, have);
       if (inputs.length) groups.push(inputs);
-      const row = { product_id: num(p.id), title: p.title, sku: l.sku, proposed: o.fields, reasons: o.review };
+      const row = { product_id: num(p.id), title: p.title, sku: l.sku, proposed: o.fields, reasons: o.review, checked: d.outsideOk?.() ?? true };   // checked = both book sites were answering
       if (s.mode === "preview") items.push({ ...row, status: "preview" }); else if (o.review.length) items.push({ ...row, status: "review" });
       upTo = num(p.id); count++;
     }
@@ -72,4 +72,44 @@ export async function run(s: State, d: Deps): Promise<State & { seen: number; fi
     await d.store.save(items, { last_id, seen: count, filled: w.filled, skipped: w.skipped, remaining });   // saved after each page, so a stop loses nothing
   }
   return { ...s, last_id, remaining, seen, filled, skipped };
+}
+
+// ---- Second try ----------------------------------------------------------------------------------------------------
+// Books on the owner's list for a missing author or genre, filled while Google's daily allowance was used up, get asked again.
+// Writes author and genre only, and only where they are still blank.
+export type Again = { product_id: number; proposed: Fields; reasons: string[] };
+export type AgainStore = { next(n: number): Promise<Again[]>; save(items: Again[], gone: number[]): Promise<void> };
+const READ_IDS = `query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title descriptionHtml tags variants(first: 1) { nodes { sku barcodes(first: 3) { nodes { value } } } }
+  metafields(first: 20, namespace: "book") { nodes { key value } } } } }`;
+const NEEDS: Record<string, string> = { author: "NEEDS AUTHOR", genre: "NEEDS GENRE" };
+
+export async function again(d: Deps & { again: AgainStore }): Promise<{ tried: number; found: number; gone: number }> {
+  let tried = 0, found = 0, gone = 0;
+  while (d.timeLeft() && (d.outsideOk?.() ?? true)) {
+    const rows = await d.again.next(10); if (!rows.length) break;
+    const nodes: any[] = (await d.gql(READ_IDS, { ids: rows.map((r) => `gid://shopify/Product/${r.product_id}`) })).nodes;
+    const out: Again[] = [], lost: number[] = [], groups: Input[][] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], p = nodes[i];
+      if (!p?.id) { lost.push(r.product_id); continue; }                 // sold and taken down since
+      if (!d.timeLeft()) break;
+      const v = p.variants.nodes[0] ?? {}, have = new Set<string>(p.metafields.nodes.map((m: any) => m.key));
+      const o = plan({ id: p.id, title: p.title, descriptionHtml: p.descriptionHtml ?? "", tags: p.tags, sku: v.sku ?? "", barcodes: (v.barcodes?.nodes ?? []).map((b: any) => b.value) });
+      const lookup = o.lookup.filter((k) => !have.has(k));
+      const answer = lookup.length && o.fields.isbn ? await d.lookup(o.fields.isbn) : null;
+      if (!(d.outsideOk?.() ?? true)) break;                             // allowance ran out on this one: leave it for next time
+      const done = finish({ ...o, lookup, review: [] }, answer);
+      const f: Fields = {}; for (const k of ["author", "genre"] as const) if (!have.has(k) && done.fields[k]) (f as any)[k] = done.fields[k];
+      const inputs = inputsFor(p.id, f, have); if (inputs.length) { groups.push(inputs); found++; }
+      let reasons = r.reasons.filter((x) => !Object.values(NEEDS).includes(x));
+      if (f.author || have.has("author")) reasons = reasons.filter((x) => !/^(Only one name given|Author text is unclear)/.test(x));
+      out.push({ product_id: r.product_id, proposed: { ...r.proposed, ...f }, reasons: [...new Set([...reasons, ...done.review])] });
+      tried++;
+    }
+    await write(d.gql, groups);
+    gone += lost.length;
+    await d.again.save(out, lost);
+    if (!out.length && !lost.length) break;
+  }
+  return { tried, found, gone };
 }

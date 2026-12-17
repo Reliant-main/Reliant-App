@@ -4,7 +4,7 @@
 // Secrets (typed in by the owner in Supabase, never in this repository): SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { run, type Found } from "./engine.ts";
+import { run, again, type Found } from "./engine.ts";
 import { connect, wait } from "./shopify.ts";
 import { genreFromOutside } from "./rules.ts";
 
@@ -45,12 +45,19 @@ Deno.serve(async (req) => {
   if (!state?.mode) return json({ skipped: "off or already running" });
   const start = Date.now();
   try {
-    const r = await run({ mode: state.mode, last_id: Number(state.last_id), remaining: state.remaining }, {
-      gql: await connect(), lookup, timeLeft: () => Date.now() - start < RUN_MS, now: () => Date.now(),
-      store: { save: async (items, s) => { must(await db.rpc("shopify_fields_save", { items, s })); } },
-    });
+    const deps = {
+      gql: await connect(), lookup, timeLeft: () => Date.now() - start < RUN_MS, now: () => Date.now(), outsideOk: () => !googleOff,
+      store: { save: async (items: unknown, s: unknown) => { must(await db.rpc("shopify_fields_save", { items, s })); } },
+      again: {
+        next: async (n: number) => must(await db.rpc("shopify_fields_again_next", { n })) as any[],
+        save: async (items: unknown, gone: number[]) => { must(await db.rpc("shopify_fields_again_save", { items, gone })); },
+      },
+    };
+    const r = await run({ mode: state.mode, last_id: Number(state.last_id), remaining: state.remaining }, deps);
+    // New listings come first. With time to spare, books on the list that missed out on Google are tried again.
+    const second = state.mode === "write" && Date.now() - start < RUN_MS / 2 ? await again(deps) : null;
     await db.rpc("shopify_fields_release", { err: null });
-    return json({ seen: r.seen, filled: r.filled, skipped: r.skipped });
+    return json({ seen: r.seen, filled: r.filled, skipped: r.skipped, again: second });
   } catch (e) {
     await db.rpc("shopify_fields_release", { err: String((e as Error).message ?? e).slice(0, 500) });
     return json({ error: "Run failed; see shopify_fields_state.last_error" }, 500);
