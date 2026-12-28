@@ -72,6 +72,7 @@ tr:last-child td { border-bottom: 0; }
 .cub { display: inline-block; font: 800 12px var(--f-ui); letter-spacing: .02em; padding: 2px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent, #0e1915); white-space: nowrap; }
 .cub.none { background: transparent; color: var(--muted); border: 1px dashed var(--line); font-weight: 600; }
 .pill { display: inline-block; font: 600 11px var(--f-ui); padding: 2px 8px; border-radius: 999px; background: var(--warnbg); color: var(--warnfg); white-space: nowrap; }
+.pill.gift { background: rgba(76,120,220,.16); color: var(--ink); }
 .pill.bad { background: var(--badbg); color: var(--bad); }
 .pill.ok { background: rgba(47,191,79,.14); color: var(--good); }
 .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
@@ -361,7 +362,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     if (!showId) { D = null; drawShow(); return; }
     const ids = selIds(), res = [], stale = () => n !== loadSeq;
     const was = [$("dot").className, $("statusText").textContent];
-    let cub, done;
+    let cub, done, gdone;
     try {
       for (const id of ids) {
         if (ids.length > 1) setStatus("busy", `Loading show ${res.length + 1} of ${ids.length}…`);
@@ -374,6 +375,8 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       if (stale()) return;
       done = await sb().rpc("ful_done_list", { p_shows: ids }).then(r => r, () => ({ data: null }));
       if (stale()) return;
+      gdone = await sb().rpc("ful_gifts_done_list", { p_shows: ids }).then(r => r, () => ({ data: null }));
+      if (stale()) return;
     } finally {
       if (ids.length > 1) { $("dot").className = was[0]; $("statusText").textContent = was[1]; }
     }
@@ -382,6 +385,8 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     addCubbies(cub && cub.data);
     const dm = new Map(((done && done.data) || []).map(x => [x.id, x]));
     D.sales.forEach(l => { l.done = dm.get(l.id) || null; });
+    const gm = new Map(((gdone && gdone.data) || []).map(x => [x.ref, x]));
+    D.giveaways.forEach(g => { g.done = gm.get(giftRef(g)) || null; });
     if (!L.shows.some(s => s.id === showId)) drawSel();
     drawBundle(); drawShow();
   }
@@ -400,8 +405,14 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   function addCubbies(C) {
     D.streams = (C && C.streams) || []; D.sections = (C && C.sections) || [];
     const by = new Map(((C && C.sales) || []).map(x => [x.id, x]));
-    D.sales.forEach(l => { const x = by.get(l.id); l.cubby = x ? x.cubby || "" : ""; l.stream = x ? x.stream : null; });
+    D.sales.forEach(l => { const x = by.get(l.id); l.cubby = x ? x.cubby || "" : ""; l.stream = x ? x.stream : null; l.ot = x ? x.ot || null : null; });
+    // giveaways: the winner's cubby, buyer number and the time they won, from the Ticket System's giveaway ticket
+    const gt = new Map(((C && C.gifts) || []).map(x => [x.id, x]));
+    const put = (g, x) => { g.cubby = x ? x.cubby || "" : ""; g.bnum = x ? x.buyer : null; g.ot = x ? x.at || null : null; g.dname = x ? x.dname || "" : ""; if (x && x.user) g.user = x.user; };
+    D.pending.forEach(p => { const n = p.buyer; put(p, gt.get(p.id)); if (p.bnum == null) p.bnum = n; });
+    D.giveaways.forEach(g => put(g, g.ticket != null ? gt.get(g.ticket) : null));
   }
+  const giftRef = g => (g.kind === "used" ? "u" : "n") + g.id;
   function drawCubbyBar() {
     const S = D.streams || [];
     $("cubbyBar").hidden = !S.length;
@@ -491,9 +502,10 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     document.querySelectorAll("#viewSeg [data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === view)));
     if (view === "buyer") { $("salesTbl").innerHTML = ""; drawBuyers(qv); return; }
     $("buyerView").innerHTML = "";
-    const G = groups(), list = G.filter(g => matches(g.lines, qv));
-    $("salesSub").textContent = `${int(G.length)} sales · ${int(D.sales.length)} books${qv ? ` · ${int(list.length)} match` : ""}`;
+    const G = groups(), W = gifts(), all = withGifts(G, W), list = all.filter(g => g.gift ? giftMatches(g.gift, qv) : matches(g.lines, qv));
+    $("salesSub").textContent = `${int(G.length)} sales · ${int(D.sales.length)} books${W.length ? ` · ${int(W.length)} giveaway${W.length === 1 ? "" : "s"}` : ""}${qv ? ` · ${int(list.length)} match` : ""}`;
     $("salesTbl").innerHTML = list.length ? list.map(g => {
+      if (g.gift) return giftSaleRow(g.gift);
       const ed = !!D.byId[g.showId].editable, live = g.lines.filter(l => l.status === "sold"), allCan = !live.length;
       const total = g.lines.reduce((a, l) => a + (+l.price || 0), 0);
       const main = `<tr${allCan ? ' style="opacity:.75"' : ""}><td class="num big">${g.sale != null ? esc(g.sale) : '<span class="a">–</span>'}${D.multi ? `<div class="a" style="font-weight:400">${esc(shortName(D.byId[g.showId]))}</div>` : ""}</td><td class="hide-sm a">${esc(g.time || "")}</td>
@@ -503,62 +515,112 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       if (!ed || pickId == null || !live.some(l => l.id === pickId)) return main;
       return main + `<tr><td colspan="5">${cancelBox({ title: "Cancel a book" + (g.sale != null ? " from sale #" + g.sale : "") }, live, live[0].customer, pickId)}</td></tr>`;
     }).join("") : `<tr><td colspan="5" class="empty">${qv ? "No sale matches that search." : "No sales yet."}</td></tr>`;
+    document.querySelectorAll("#salesTbl [data-asgbox]").forEach(mountAssign);
   }
+
+  // ---------- giveaways shown like purchases ----------
+  // Every giveaway in the picked shows: ones still waiting for a book (wait: true) and ones that have it.
+  const gifts = () => [...D.pending.map(p => ({ ...p, wait: true, who: p.user, title: "" })), ...D.giveaways.filter(g => g.who || g.ot).map(g => ({ ...g, wait: false, who: g.user || g.who }))];
+  const giftTime = g => g.ot ? Date.parse(g.ot) : null;
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  // each show's sales in sale order, with each giveaway placed before the first sale that came after it
+  function withGifts(G, W) {
+    const out = [], ids = [...new Set([...G.map(g => g.showId), ...W.map(w => w.showId)])];
+    ids.forEach(id => {
+      const w = W.filter(x => x.showId === id && giftTime(x) != null).sort((a, b) => giftTime(a) - giftTime(b)), late = W.filter(x => x.showId === id && giftTime(x) == null);
+      G.filter(g => g.showId === id).forEach(g => {
+        const t = whenOf(g.lines[0]);
+        while (w.length && giftTime(w[0]) < t) out.push({ gift: w.shift() });
+        out.push(g);
+        for (let i = late.length - 1; i >= 0; i--) if (late[i].sale != null && late[i].sale === g.sale) out.push({ gift: late.splice(i, 1)[0] });
+      });
+      [...w, ...late].forEach(x => out.push({ gift: x }));
+    });
+    return out;
+  }
+  function giftMatches(g, qv) {
+    if (!qv) return true;
+    if (/^[a-z]\d{1,3}$/.test(qv)) return (g.cubby || "").toLowerCase() === qv;
+    if (/^#?\d{1,6}$/.test(qv)) return false;   // a sale number
+    return qv.split(/\s+/).every(t => ["giveaway", g.title, g.isbn, g.who, g.dname, g.type].join(" ").toLowerCase().includes(t));
+  }
+  const giftTitle = g => g.wait ? `<span class="a">No book assigned yet</span>` : esc(g.title);
+  const giftNote = g => esc([g.isbn, g.kind === "used" ? "used" : "", g.type && g.type !== "Raffle" ? g.type : "", +g.qty > 1 ? g.qty + " copies" : ""].filter(Boolean).join(" · "));
+  const giftBtn = g => g.wait && edOf(g) ? `<button class="btn sm${openAssign === String(g.id) ? "" : " pri"}" type="button" data-assign="${g.id}">${openAssign === String(g.id) ? "Close" : "Assign a book"}</button>` : "";
+  const giftBox = (g, cols) => g.wait && edOf(g) && openAssign === String(g.id) ? `<tr><td colspan="${cols}"><div data-asgbox="${g.id}"></div></td></tr>` : "";
+  const giftSaleRow = g => `<tr class="giftrow"><td class="num big"><span class="a">–</span>${D.multi ? `<div class="a" style="font-weight:400">${esc(shortName(showOf(g)))}</div>` : ""}</td><td class="hide-sm a">${g.ot ? esc(clock(g.ot)) : esc(g.time || "")}</td>
+        <td><div class="t"><span class="pill gift">Giveaway</span> ${giftTitle(g)}</div><div class="a">${giftNote(g)}</div><div class="a">${cubChip(g)} ${esc(orderTag(g.who, showOf(g), g.bnum))}</div>${giftBtn(g)}</td>
+        <td class="num">${money(0)}</td><td></td></tr>${giftBox(g, 5)}`;
 
   // ---------- by buyer (all the selected shows) ----------
   function buyers() {
     const m = new Map(), key = n => (n || "").trim().toLowerCase();
     const get = name => { const k = key(name) || "~"; if (!m.has(k)) m.set(k, { key: k, name: (name || "").trim() || "No buyer name", lines: [], pend: [], gifts: [] }); return m.get(k); };
+    const W = gifts();
     D.sales.forEach(l => get(l.customer).lines.push(l));
-    D.pending.forEach(p => get(p.user).pend.push(p));
-    D.giveaways.forEach(g => { if (g.who) get(g.who).gifts.push(g); });
+    W.forEach(g => { if (g.wait) get(g.who).pend.push(g); else if (g.who) get(g.who).gifts.push(g); });
     const list = [...m.values()];
     list.forEach(b => {
       const live = b.lines.filter(l => l.status === "sold");
-      b.first = Math.min(...b.lines.map(whenOf), Infinity);
-      b.done = live.length > 0 && !b.pend.length && live.every(l => l.done);
-      b.doneAt = b.done ? Math.max(...live.map(l => Date.parse(l.done.at) || 0)) : 0;
-      b.doneBy = b.done ? (live.find(l => l.done.by) || { done: {} }).done.by || "" : "";
-      b.cubby = (live.find(l => l.cubby) || {}).cubby || "";
+      const won = [...b.pend, ...b.gifts], times = [...b.lines.map(whenOf), ...won.map(giftTime).filter(t => t != null)];
+      // the first thing they did in the show: a purchase or a giveaway win, whichever came first (that's when they got their buyer number)
+      b.first = times.length ? Math.min(...times) : Math.min(...won.map(g => Date.parse((showOf(g) || {}).date) + 172800000 || 9e15), 9e15);
+      b.timed = times.length > 0;
+      const marks = live.length ? live : b.gifts;   // buyers with purchases are completed by their books; giveaway-only winners by their giveaway
+      b.done = marks.length > 0 && !b.pend.length && marks.every(l => l.done);
+      b.doneAt = b.done ? Math.max(...marks.map(l => Date.parse(l.done.at) || 0)) : 0;
+      b.doneBy = b.done ? (marks.find(l => l.done.by) || { done: {} }).done.by || "" : "";
+      b.cubs = [...new Set([...live, ...won].map(l => l.cubby).filter(Boolean))];
+      b.cubby = b.cubs[0] || "";
     });
     const cubKey = c => { const m = /^([A-Z]+)(\d+)$/.exec(c || ""); return m ? m[1].padEnd(3, "~") + String(+m[2]).padStart(4, "0") : "~~~~"; };
     const by = { old: (a, b) => a.first - b.first, new: (a, b) => b.first - a.first, name: (a, b) => a.name.localeCompare(b.name),
                  cubby: (a, b) => cubKey(a.cubby).localeCompare(cubKey(b.cubby)) || a.first - b.first }[bSort];
     return list.sort((a, b) => (a.key === "~") - (b.key === "~") || by(a, b) || a.name.localeCompare(b.name));
   }
-  // when a book sold: the Ticket System's time, else the show's date and the sale number
-  const whenOf = l => l.at ? Date.parse(l.at) : Date.parse((showOf(l) || {}).date || 0) + (l.sale || 0);
+  // when a book sold: the platform's order time, else when it was logged, else the show's date and the sale number
+  const whenOf = l => l.ot ? Date.parse(l.ot) : l.at ? Date.parse(l.at) : Date.parse((showOf(l) || {}).date || 0) + (l.sale || 0);
   const ago = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
   function drawBuyers(qv) {
     const bn = qv.replace(/^buyer\s*/, "").replace("#", "");
     const all = buyers(), nDone = all.filter(b => b.done).length, nTodo = all.length - nDone;
     const inTab = all.filter(b => bTab === "done" ? b.done : !b.done);
-    const list = inTab.filter(b => !qv || b.name.toLowerCase().includes(qv) || (b.lines.length && matches(b.lines, qv)) || (/^\d{1,4}$/.test(bn) && (b.lines.some(l => String(l.bnum) === bn) || b.pend.some(p => String(p.buyer) === bn))));
-    const books = all.reduce((a, b) => a + b.lines.length, 0);
+    const list = inTab.filter(b => !qv || b.name.toLowerCase().includes(qv) || (b.lines.length && matches(b.lines, qv)) || [...b.pend, ...b.gifts].some(g => giftMatches(g, qv)) || (/^\d{1,4}$/.test(bn) && (b.lines.some(l => String(l.bnum) === bn) || [...b.pend, ...b.gifts].some(p => String(p.bnum) === bn))));
+    const books = all.reduce((a, b) => a + b.lines.length, 0), nGift = all.reduce((a, b) => a + b.pend.length + b.gifts.length, 0);
     [...picked].forEach(k => { if (!all.some(b => b.key === k)) picked.delete(k); });
-    $("salesSub").textContent = `${int(all.filter(b => b.key !== "~").length)} buyers · ${int(books)} books${qv ? ` · ${int(list.length)} match` : ""}`;
+    $("salesSub").textContent = `${int(all.filter(b => b.key !== "~").length)} buyers · ${int(books)} books${nGift ? ` · ${int(nGift)} giveaway${nGift === 1 ? "" : "s"}` : ""}${qv ? ` · ${int(list.length)} match` : ""}`;
     const when = whenOf;
     const nPick = list.filter(b => picked.has(b.key)).length;
     const bar = `<div class="btools">
         <div class="seg" role="group" aria-label="To do or completed"><button type="button" data-btab="todo" aria-pressed="${bTab === "todo"}">To do <span class="n">${int(nTodo)}</span></button><button type="button" data-btab="done" aria-pressed="${bTab === "done"}">Completed <span class="n">${int(nDone)}</span></button></div>
         <label class="fl sortsel">Sort<select class="seltop" id="bSort" aria-label="Sort buyers">
-          <option value="old"${bSort === "old" ? " selected" : ""}>Purchase time: oldest first</option>
-          <option value="new"${bSort === "new" ? " selected" : ""}>Purchase time: newest first</option>
+          <option value="old"${bSort === "old" ? " selected" : ""}>Show activity: oldest first</option>
+          <option value="new"${bSort === "new" ? " selected" : ""}>Show activity: newest first</option>
           <option value="cubby"${bSort === "cubby" ? " selected" : ""}>Cubby</option>
           <option value="name"${bSort === "name" ? " selected" : ""}>Name A–Z</option></select></label>
         <span class="grow"></span>
         <label class="chk"><input type="checkbox" id="pickAll"${list.length && nPick === list.length ? " checked" : ""}> Select all</label>
         <button class="btn pri" type="button" id="printLists"${list.length ? "" : " disabled"}>🖨 Print packing lists${nPick ? ` (${nPick})` : ` · all ${int(list.length)}`}</button>
       </div>`;
-    const stamp = l => { if (!l.at) return dfmt((showOf(l) || {}).date) + (l.time ? ", " + l.time : ""); const d = new Date(l.at);
+    const stamp = l => { if (!l.ot && !l.at) return dfmt((showOf(l) || {}).date) + (l.time ? ", " + l.time : ""); const d = new Date(l.ot || l.at);
       return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; };
     $("buyerView").innerHTML = bar + (list.length ? `<div class="bhead sub"><span></span><span>Buyer</span><span>Order quantity</span><span class="num">Total</span><span></span></div>` + list.map(b => {
       const lines = b.lines.slice().sort((x, y) => when(x) - when(y) || (x.sale ?? 0) - (y.sale ?? 0) || x.id - y.id);
       const live = lines.filter(l => l.status === "sold"), total = live.reduce((a, l) => a + (+l.price || 0), 0);
-      const shows = new Set(lines.map(l => l.showId)).size, edLive = live.filter(edOf), open = openBuyer === b.key;
-      const dn = (lines.find(l => l.dname && l.dname.toLowerCase() !== b.name.toLowerCase()) || {}).dname || "";
+      const won = [...b.pend, ...b.gifts], shows = new Set([...lines, ...won].map(l => l.showId)).size, edLive = live.filter(edOf), open = openBuyer === b.key;
+      const dn = ([...lines, ...won].find(l => l.dname && l.dname.toLowerCase() !== b.name.toLowerCase()) || {}).dname || "";
       const pickId = openSale.startsWith("l:") ? +openSale.slice(2) : null;
-      const rows = lines.map(l => {
+      const giftRow = g => `<tr class="giftrow">
+          <td><div class="t">Giveaway</div><div class="a">${esc(stamp(g))}</div></td>
+          <td>${g.wait ? `<span class="pill">Needs a book</span>` : `<span class="pill gift">Won</span>`}</td>
+          <td><div class="t">${giftTitle(g)}</div><div class="a">${giftNote(g)}</div></td>
+          <td class="num">${money(0)}</td>
+          <td><div class="t">${cubChip(g)} ${esc((showOf(g) || {}).name || "")}</div><div class="a">${esc([PLAT[(showOf(g) || {}).plat] || "", g.bnum != null ? "Buyer #" + g.bnum : ""].filter(Boolean).join(" · "))}</div></td>
+          <td class="num">${giftBtn(g)}</td></tr>${giftBox(g, 6)}`;
+      // purchases and giveaways together, in the order they happened (a giveaway with no time goes last)
+      const items = [...lines.map((l, i) => ({ l, t: when(l), i })), ...won.map((g, i) => ({ g, t: giftTime(g) ?? 9e15, i }))].sort((x, y) => x.t - y.t || (x.g ? 1 : 0) - (y.g ? 1 : 0) || x.i - y.i);
+      const rows = items.map(({ l, g }) => {
+        if (g) return giftRow(g);
         const sh = showOf(l), ed = edOf(l), row = `<tr${l.status === "canceled" ? ' style="opacity:.7"' : ""}>
           <td><div class="t">${l.sale != null ? "Sale #" + esc(l.sale) : "No sale #"}</div><div class="a">${esc(stamp(l))}</div></td>
           <td>${l.status === "canceled" ? `<span class="pill bad">Canceled</span>${l.reason ? `<div class="a">${esc(l.reason)}</div>` : ""}` : `<span class="pill ok">Sold</span>`}</td>
@@ -570,17 +632,15 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
         const same = edLive.filter(x => x.showId === l.showId && (b.key !== "~" || x.sale === l.sale));   // the rest of this order: same show
         return row + `<tr><td colspan="6">${cancelBox({ title: "Cancel a book for " + orderTag(b.key === "~" ? "" : b.name, sh, l.bnum) }, same, b.key === "~" ? "" : b.name, l.id)}</td></tr>`;
       }).join("");
-      const canDone = b.key !== "~" && live.length > 0 && !b.pend.length;
+      const canDone = b.key !== "~" && (live.length > 0 || b.gifts.length > 0) && !b.pend.length;
       return `<details class="cust buyer${b.done ? " isdone" : ""}"${open ? " open" : ""} data-bk="${esc(b.key)}"><summary>
           <span class="pk"><input type="checkbox" data-pick="${esc(b.key)}" aria-label="Select ${esc(b.name)} for packing lists"${picked.has(b.key) ? " checked" : ""}></span>
-          <span class="who">${b.done ? '<span class="donemark" title="Completed">✓</span> ' : ""}${[...new Set(live.map(l => l.cubby).filter(Boolean))].map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}<div class="a">First bought ${isFinite(b.first) ? esc(ago(b.first)) : "–"}${shows > 1 ? ` · ${int(shows)} shows` : ""}${b.gifts.length ? ` · ${int(b.gifts.length)} given` : ""}</div>${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? "" : "s"} need a book</span>` : ""}${live.some(l => l.msrp) ? ` <span class="msrp" title="Paid over MSRP: include an MSRP giveaway">★ MSRP giveaway${live.filter(l => l.msrp).length > 1 ? " ×" + live.filter(l => l.msrp).length : ""}</span>` : ""}${b.done ? `<div class="a ok">Completed ${esc(ago(b.doneAt))}${b.doneBy ? " by " + esc(b.doneBy) : ""}</div>` : ""}</span>
-          <span class="qty">${int(live.length)} book${live.length === 1 ? "" : "s"}${lines.length > live.length ? `<div class="a">${int(lines.length - live.length)} canceled</div>` : ""}</span>
+          <span class="who">${b.done ? '<span class="donemark" title="Completed">✓</span> ' : ""}${b.cubs.map(c => `<span class="cub">${esc(c)}</span>`).join(" ")} <span class="t">${esc(b.name)}</span>${dn ? `<div class="a">${esc(dn)}</div>` : ""}<div class="a">First activity ${b.timed ? esc(ago(b.first)) : "–"}${shows > 1 ? ` · ${int(shows)} shows` : ""}</div>${b.pend.length ? ` <span class="pill">${b.pend.length} giveaway${b.pend.length === 1 ? " needs" : "s need"} a book</span>` : ""}${live.some(l => l.msrp) ? ` <span class="msrp" title="Paid over MSRP: include an MSRP giveaway">★ MSRP giveaway${live.filter(l => l.msrp).length > 1 ? " ×" + live.filter(l => l.msrp).length : ""}</span>` : ""}${b.done ? `<div class="a ok">Completed ${esc(ago(b.doneAt))}${b.doneBy ? " by " + esc(b.doneBy) : ""}</div>` : ""}</span>
+          <span class="qty">${live.length || !won.length ? `${int(live.length)} book${live.length === 1 ? "" : "s"}` : ""}${won.length ? `<div${live.length ? ' class="a"' : ""}>${live.length ? "+ " : ""}${int(won.length)} giveaway${won.length === 1 ? "" : "s"}</div>` : ""}${lines.length > live.length ? `<div class="a">${int(lines.length - live.length)} canceled</div>` : ""}</span>
           <span class="num tot">${money(total)}</span>
           <span class="act">${b.done ? `<button class="btn sm" type="button" data-undone="${esc(b.key)}">Not completed</button>` : canDone ? `<button class="btn sm pri" type="button" data-done="${esc(b.key)}">✓ Complete</button>` : ""}</span></summary>
         <div class="items" style="display:grid;gap:10px">
-          ${lines.length ? `<div class="tbl"><table><thead><tr><th class="plain">Order</th><th class="plain">Status</th><th class="plain">Item</th><th class="plain num">Amount</th><th class="plain">LIVE session</th><th class="plain"></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-          ${b.pend.map(p => pendRow(p)).join("")}
-          ${b.gifts.map(g => `<div class="a">Giveaway: ${esc(g.title)} · ${esc(g.type)} · ${esc(showOf(g) ? showOf(g).name : "")}</div>`).join("")}
+          ${items.length ? `<div class="tbl"><table><thead><tr><th class="plain">Order</th><th class="plain">Status</th><th class="plain">Item</th><th class="plain num">Amount</th><th class="plain">LIVE session</th><th class="plain"></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
         </div></details>`;
     }).join("") : `<p class="empty">${qv ? "No buyer matches." : bTab === "done" ? "No completed orders yet." : all.length ? "Every order is completed." : "No sales yet."}</p>`);
     // forms for open assignments inside the buyer cards
@@ -608,17 +668,26 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
       const k = dn.dataset.done || dn.dataset.undone, on = !!dn.dataset.done;
       const b = buyers().find(x => x.key === k); if (!b) return;
       const ids = b.lines.filter(l => l.status === "sold").map(l => l.id);
+      const refs = b.gifts.map(giftRef);
+      const save = async v => {
+        if (ids.length) { const r = await sb().rpc("ful_set_done", { p_sales: ids, p_done: v }); if (r.error) return r; }
+        return refs.length ? await sb().rpc("ful_set_gifts_done", { p_refs: refs, p_done: v }) : {};
+      };
       dn.disabled = true;
-      const { error } = await sb().rpc("ful_set_done", { p_sales: ids, p_done: on });
+      const { error } = await save(on);
       if (error) { dn.disabled = false; showErr("Couldn't save: " + error.message); return; }
       const at = new Date().toISOString(), me = (L && L.me) || "";
-      D.sales.forEach(l => { if (ids.includes(l.id)) l.done = on ? { id: l.id, at, by: me } : null; });
+      const mark = v => {
+        D.sales.forEach(l => { if (ids.includes(l.id)) l.done = v ? { id: l.id, at, by: me } : null; });
+        D.giveaways.forEach(g => { if (refs.includes(giftRef(g))) g.done = v ? { at, by: me } : null; });
+      };
+      mark(on);
       picked.delete(k);
       if (openBuyer === k) openBuyer = "";
       drawSales();
       undo(on ? `${b.name} moved to Completed` : `${b.name} moved back to To do`, async () => {
-        await sb().rpc("ful_set_done", { p_sales: ids, p_done: !on });
-        D.sales.forEach(l => { if (ids.includes(l.id)) l.done = !on ? { id: l.id, at, by: me } : null; });
+        await save(!on);
+        mark(!on);
         drawSales();
       });
       return;
@@ -654,7 +723,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-assign]"); if (!a) return;
     openAssign = openAssign === a.dataset.assign ? "" : a.dataset.assign;
-    drawPending(); if (view === "buyer") drawSales();
+    drawPending(); drawSales();
   });
 
   function setSalesOpen(open) {
@@ -764,19 +833,20 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     const now = new Date();
     const page = b => {
       const lines = b.lines.filter(l => l.status === "sold").sort((x, y) => whenOf(x) - whenOf(y) || (x.sale ?? 0) - (y.sale ?? 0));
-      const cubs = [...new Set(lines.map(l => l.cubby).filter(Boolean))];
-      const nums = [...new Set(lines.filter(l => l.bnum != null).map(l => l.bnum))];
+      const got = [...lines, ...b.gifts.slice().sort((x, y) => (giftTime(x) ?? 9e15) - (giftTime(y) ?? 9e15)), ...b.pend], cubs = b.cubs;
+      const nums = [...new Set(got.filter(l => l.bnum != null).map(l => l.bnum))];
       const bnums = nums.length <= 1 ? nums.map(n => "#" + n)   // one number (several shows from one stream share it)
-        : [...new Set(lines.filter(l => l.bnum != null).map(l => `#${l.bnum} (${shortName(showOf(l))})`))];
-      const plats = [...new Set(lines.map(l => PLAT[(showOf(l) || {}).plat] || "").filter(Boolean))];
-      const shows = [...new Set(lines.map(l => (showOf(l) || {}).name).filter(Boolean))];
-      const dn = (lines.find(l => l.dname && l.dname.toLowerCase() !== b.name.toLowerCase()) || {}).dname || "";
+        : [...new Set(got.filter(l => l.bnum != null).map(l => `#${l.bnum} (${shortName(showOf(l))})`))];
+      const plats = [...new Set(got.map(l => PLAT[(showOf(l) || {}).plat] || "").filter(Boolean))];
+      const shows = [...new Set(got.map(l => (showOf(l) || {}).name).filter(Boolean))];
+      const dn = (got.find(l => l.dname && l.dname.toLowerCase() !== b.name.toLowerCase()) || {}).dname || "";
       const total = lines.reduce((a, l) => a + (+l.price || 0), 0);
-      const gifts = b.gifts.map(g => `<tr><td class="bx">☐</td><td><b>${esc(g.title)}</b><div class="s">Giveaway · ${esc(g.type || "")}</div></td><td class="m">${esc(g.isbn || "")}</td><td></td><td class="r">Free</td></tr>`).join("");
+      const gifts = b.gifts.map(g => `<tr><td class="bx">☐</td><td><b>${esc(g.title)}</b><div class="s">Giveaway · ${esc(g.type || "")}</div></td><td class="m">${esc(g.isbn || "")}</td><td></td><td class="r">Free</td></tr>`).join("")
+        + b.pend.map(() => `<tr><td class="bx">☐</td><td><b>GIVEAWAY: no book assigned yet</b></td><td></td><td></td><td class="r">Free</td></tr>`).join("");
       return `<section class="pg">
         <div class="hd"><div><div class="s">RELIANT DISTRIBUTION · PACKING LIST</div><h1>${esc(b.name)}</h1>${dn ? `<div>${esc(dn)}</div>` : ""}</div>
           <div class="cb">${cubs.length ? cubs.map(c => `<div class="cub">${esc(c)}</div>`).join("") : '<div class="s">No cubby</div>'}</div></div>
-        <table class="meta"><tr><td><span class="s">Platform</span><br>${esc(plats.join(", ") || "–")}</td><td><span class="s">Buyer number</span><br>${esc(bnums.join(", ") || "–")}</td><td><span class="s">Show</span><br>${esc(shows.join(" + ") || "–")}</td><td><span class="s">Books</span><br>${int(lines.length)}${b.gifts.length ? ` + ${int(b.gifts.length)} free` : ""}</td></tr></table>
+        <table class="meta"><tr><td><span class="s">Platform</span><br>${esc(plats.join(", ") || "–")}</td><td><span class="s">Buyer number</span><br>${esc(bnums.join(", ") || "–")}</td><td><span class="s">Show</span><br>${esc(shows.join(" + ") || "–")}</td><td><span class="s">Books</span><br>${int(lines.length)}${b.gifts.length + b.pend.length ? ` + ${int(b.gifts.length + b.pend.length)} free` : ""}</td></tr></table>
         <table class="items"><thead><tr><th class="bx">✓</th><th>Book</th><th>ISBN</th><th>Sale #</th><th class="r">Price</th></tr></thead><tbody>
           ${lines.map(l => `<tr><td class="bx">☐</td><td><b>${esc(l.title)}</b>${l.author ? `<div class="s">${esc(l.author)}</div>` : ""}${l.stock === "used" ? '<div class="s">Used</div>' : ""}${l.msrp ? '<div class="ms">★ MSRP GIVEAWAY: add one</div>' : ""}</td><td class="m">${esc(l.code && l.stock === "used" ? l.code : l.isbn)}</td><td class="m">${l.sale != null ? esc(l.sale) : "–"}</td><td class="r">${money(l.price)}</td></tr>`).join("")}${gifts}
         </tbody><tfoot><tr><td></td><td colspan="3"><b>Total paid</b></td><td class="r"><b>${money(total)}</b></td></tr></tfoot></table>
