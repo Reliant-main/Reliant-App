@@ -1,4 +1,4 @@
--- HELD: written 2026-12-28, not applied. Apply only when no show is running.
+-- Applied 2026-12-28 (migration used_copy_lookup_indexes_2026_12_28), with no show running.
 -- Lookup indexes for taking a scanned used book back out (used-scan "undo"). Each undo read every row of used_scans
 -- twice: once to clear the scan's link, once for the foreign key check when the copy is deleted. That tied up
 -- the database and held up chits during live shows. Adds indexes only: no data, permissions or functions change.
