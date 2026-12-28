@@ -349,15 +349,34 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   });
   $("showClosed").onchange = () => L && drawSel();
   const selIds = () => [showId, ...[...extra].filter(x => x !== showId)].filter(Boolean);
-  async function loadShow() {
+  // Shows load one at a time. Asking for them all at once (up to 7 TikTok shows worked together) tied up the
+  // database and held up chits printing for a live show. A newer load replaces one still waiting or running.
+  let loadSeq = 0, loadTail = Promise.resolve();
+  function loadShow() {
+    const n = ++loadSeq;
+    loadTail = loadTail.then(() => n === loadSeq ? runLoad(n) : null).catch(e => { if (n === loadSeq) showErr(String(e && e.message || e)); });
+    return loadTail;
+  }
+  async function runLoad(n) {
     if (!showId) { D = null; drawShow(); return; }
-    const ids = selIds(), key = ids.join(",");
-    const [res, cub, done] = await Promise.all([Promise.all(ids.map(id => sb().rpc("ful_show", { p_show: id }))),
-      sb().rpc("ful_cubbies", { p_shows: ids }).then(r => r, () => ({ data: null })),
-      sb().rpc("ful_done_list", { p_shows: ids }).then(r => r, () => ({ data: null }))]);
-    if (key !== selIds().join(",")) return;
-    const bad = res.find(r => r.error);
-    if (bad) { showErr(bad.error.message); return; }
+    const ids = selIds(), res = [], stale = () => n !== loadSeq;
+    const was = [$("dot").className, $("statusText").textContent];
+    let cub, done;
+    try {
+      for (const id of ids) {
+        if (ids.length > 1) setStatus("busy", `Loading show ${res.length + 1} of ${ids.length}…`);
+        const r = await sb().rpc("ful_show", { p_show: id });
+        if (stale()) return;
+        if (r.error) { showErr(r.error.message); return; }
+        res.push(r);
+      }
+      cub = await sb().rpc("ful_cubbies", { p_shows: ids }).then(r => r, () => ({ data: null }));
+      if (stale()) return;
+      done = await sb().rpc("ful_done_list", { p_shows: ids }).then(r => r, () => ({ data: null }));
+      if (stale()) return;
+    } finally {
+      if (ids.length > 1) { $("dot").className = was[0]; $("statusText").textContent = was[1]; }
+    }
     showErr("");
     D = merge(res.map(r => r.data));
     addCubbies(cub && cub.data);
