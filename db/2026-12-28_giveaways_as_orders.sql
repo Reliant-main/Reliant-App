@@ -63,7 +63,7 @@ grant execute on function public.live_stream_shows(bigint) to service_role;
 create or replace function public.ful_pending_gifts(p_show integer)
  returns jsonb language sql stable security definer set search_path to 'public'
 as $function$
-  with streams as (   -- streams this show ran on; a stream not linked to any show counts for that day's shows
+  with streams as materialized (   -- streams this show ran on; a stream not linked to any show counts for that day's shows
     select l.id, (select jsonb_agg(jsonb_build_object('s', t.show_id, 'at', t.started)) from live_stream_shows(l.id) t) as sh
       from live_shows l join shows p on p.id = p_show and l.platform_code = p.platform_code and not l.is_practice
      where l.reliant_show_id = p_show
