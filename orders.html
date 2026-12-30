@@ -684,6 +684,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
   }
   // Ingram packing list PDF (Pack Slip Details or Carton Details; both are "Packing List, Not an Invoice").
   // Each item: the title's first line, then "qty ISBN [PO] retail disc% price ext", then the rest of the title.
+  // A title short enough to fit is printed on the item's own row instead: "qty TITLE ISBN [PO] retail disc% price ext".
   // The same title can be split across cartons, so lines with the same ISBN and price are added together.
   function readIngram(lines) {
     const o = blank(SUPPLIER_FILES.ing, ["Title", "ISBN", "List", "Disc %", "Price", "Qty", "Total"]);
@@ -694,19 +695,19 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     o.shipping = 0; if (isFinite(o.invSub)) o.invTotal = o.invSub;
     const tc = s => s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(Of|The|And|A|An|In|On|To|For|At|By)\b/g, (w, x, i) => i ? w.toLowerCase() : w)
       .replace(/\b(Ii|Iii|Iv)\b/g, w => w.toUpperCase());
-    const items = [], skip = /^(Qty PO|Title Product Id|Shipped Number|Carton (#|Number)|Tracking Number|\d+ 1Z|Packing List|Not an Invoice)/i;
+    const items = [], skip = /^(Qty PO|Qty Shipped|Title Product Id|Shipped Number|Carton (#|Number)|Tracking Number|\d+ 1Z|Packing List|Not an Invoice)/i;
     let buf = [], last = null;
-    const itemRe = /^(\d+)\s+(97[89]\d{10}|\d{9}[\dX])\s+(?:\S+\s+)?([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s+\S+)?$/;
+    const itemRe = /^(\d+)\s+(?:(.+?)\s+)?(97[89]\d{10}|\d{9}[\dX])\s+(?:\S+\s+)?([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s+\S+)?$/;
     for (const ln of lines) {
       const s = ln.trim();
       if (/^Total List Price/i.test(s)) break;
       if (skip.test(s)) { if (last) { last.more.push(...buf); last = null; } buf = []; continue; }
       const p = s.match(itemRe);
       if (p) {
-        if (last) last.more.push(...buf.slice(0, -1));
-        const first = last ? buf.slice(-1) : buf;
-        last = { qty: +p[1], isbn: p[2], list: numv(p[3]), pct: numv(p[4]), unit: numv(p[5]), ext: numv(p[6]), first, more: [] };
-        items.push(last); buf = []; continue;
+        if (last) last.more.push(...(p[2] ? buf : buf.slice(0, -1)));
+        const first = p[2] ? [p[2]] : last ? buf.slice(-1) : buf;
+        const it = { qty: +p[1], isbn: p[3], list: numv(p[4]), pct: numv(p[5]), unit: numv(p[6]), ext: numv(p[7]), first, more: [] };
+        items.push(it); buf = []; last = p[2] ? null : it; continue;
       }
       if (items.length || buf.length < 4) buf.push(s);
     }
