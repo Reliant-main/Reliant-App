@@ -230,19 +230,20 @@
     for (const b of data) lines.push([b.title, b.author, b.genres, b.tropes, b.goodreads, b.spice, b.isbn, b.description, b.series, b.pron].map(csvCell).join(","));
     return lines.join("\n");
   }
-  // Each Show Prep list becomes two columns, like the old Show Prep tab: the show's books, then its
-  // "2nd book" column (the second book of a two-book lot sits on the same row). A divider row such as
+  // Each Show Prep list becomes four columns: the show's books, then "2nd book", "3rd book" and "4th book"
+  // columns (books sold together as one bundle sit on the same row). `pairs` holds the 2nd books first (one per
+  // row), then the 3rd books, then the 4th, so a list with no bundle over 2 looks the same as before. A divider row such as
   // "— Set 2 —" starts a new set.
-  let prepOrder = [];   // column i of the old Show Prep tab -> prep document path (both columns of a list)
+  let prepOrder = [];   // column i of the old Show Prep tab -> prep document path (every column of a list)
   async function prepValues() {
     await loadCol("prep");
     const lists = [];
     for (const [p, d] of docs) if (parentOf(p) === "prep" && d) lists.push({ p, d });
     lists.sort((a, b) => (a.d.createdAt || 0) - (b.d.createdAt || 0));
-    prepOrder = lists.flatMap(x => [x.p, x.p]);
+    prepOrder = lists.flatMap(x => [x.p, x.p, x.p, x.p]);
     const height = Math.max(0, ...lists.map(x => (x.d.isbns || []).length));
-    const rows = [lists.flatMap(x => { const n = x.d.name || "Show"; return [n, n + " - 2nd book"]; })];
-    for (let r = 0; r < height; r++) rows.push(lists.flatMap(x => [(x.d.isbns || [])[r] || "", (x.d.pairs || [])[r] || ""]));
+    const rows = [lists.flatMap(x => { const n = x.d.name || "Show"; return [n, n + " - 2nd book", n + " - 3rd book", n + " - 4th book"]; })];
+    for (let r = 0; r < height; r++) rows.push(lists.flatMap(x => { const a = x.d.isbns || [], p = x.d.pairs || [], n = a.length; return [a[r] || "", ...[0, 1, 2].map(k => (r < n && p[k * n + r]) || "")]; }));
     return lists.length ? rows : [];
   }
   const colIndex = s => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;

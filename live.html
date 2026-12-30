@@ -532,6 +532,15 @@ body:not(.mode-display) .tvgrid { display: none !important; }
 .tvcard.pair .spc svg { width: clamp(8px, calc(var(--sps, 1.6vw) * .8 * var(--pz, 1)), 30px); }
 .tvcard.pair .tg span:nth-child(n+3) { display: none; }   /* first two genres only, so they aren't cut off */
 .tvcard.pair.tight .sr, .tvcard.pair.tighter .tg { display: none; }
+/* Bundles of 3 or 4: author and scores share a line when they fit, no tropes or synopsis. fitTvPairs() drops the genre tags, then
+   the series line, before shrinking any text, so every title and author stays readable. */
+.tvcard.many .bk { flex-flow: row wrap; justify-content: flex-start; align-content: center; align-items: center; gap: .45vh 1.1vw; }
+.tvcard.many .bk > * { flex: 0 0 100%; min-width: 0; }
+.tvcard.many .bk > .au { flex: 0 1 auto; max-width: 100%; } .tvcard.many .bk > .sc { flex: 0 0 auto; flex-wrap: nowrap; gap: .8vw; }
+.tvcard.many .tt { padding-right: 0; } .tvcard.many .bk:not(:first-of-type) .tg { padding-right: 0; }
+.tvcard.many .grs { font-size: clamp(10px, calc(var(--grs, 2.2vw) * .6 * var(--pz, 1)), 34px); } .tvcard.many .spc svg { width: clamp(7px, calc(var(--sps, 1.6vw) * .62 * var(--pz, 1)), 24px); }
+.tvcard.many .bk:first-of-type { padding-right: 3.6vw; }
+.tvgrid .tvcard.many .tp, .tvgrid .tvcard.many .bl { display: none; }
 .tvcard .sc { margin-top: .6vh; display: flex; flex-wrap: wrap; align-items: center; gap: .6vh 1.6vw; }
 .tvcard .grs { font: 600 clamp(14px, var(--grs, 2.2vw), 52px) var(--f-mono); color: var(--paper); white-space: nowrap; }
 .tvcard .grs b { color: var(--gilt); font-weight: 400; margin-right: .25em; }
@@ -2144,7 +2153,7 @@ body.mode-display #btnHome2 { display: none !important; }
     }
     return { added, missed };
   }
-  // Show Prep rows: each row is one lot (a book, or a book plus its 2nd book); every N rows is one set
+  // Show Prep rows: each row is one lot (a book, or 2 to 4 books bundled together); every N rows is one set
   function addPrepRows(prows) {
     const size = setSize(), byDiv = prows.includes("DIV"); let added = 0, sets = 0, lots = 0, k = 0, g = null, fresh = true; const missed = [];
     for (const row of prows) {
@@ -2696,7 +2705,7 @@ body.mode-display #btnHome2 { display: none !important; }
   const colLetter = i => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));
   function drawPrep() {
     const ok = prepCols.filter(c => c.isbns.length);
-    $("prepList").innerHTML = ok.length ? ok.map(c => `<button type="button" data-i="${c.i}" class="${c.i === prepPick ? "on" : ""}"><span>${esc(c.name)}</span><small>${c.isbns.length} book${c.isbns.length === 1 ? "" : "s"}${c.pairCol != null ? ` · ${c.nsets ?? Math.ceil(c.prows.length / setSize())} set${(c.nsets ?? Math.ceil(c.prows.length / setSize())) === 1 ? "" : "s"}${c.lots2 ? ` · ${c.lots2} two-book lot${c.lots2 === 1 ? "" : "s"}` : ""}` : ""}</small></button>`).join("")
+    $("prepList").innerHTML = ok.length ? ok.map(c => `<button type="button" data-i="${c.i}" class="${c.i === prepPick ? "on" : ""}"><span>${esc(c.name)}</span><small>${c.isbns.length} book${c.isbns.length === 1 ? "" : "s"}${c.pairCol != null ? ` · ${c.nsets ?? Math.ceil(c.prows.length / setSize())} set${(c.nsets ?? Math.ceil(c.prows.length / setSize())) === 1 ? "" : "s"}${c.lots2 ? ` · ${c.lots2} bundle${c.lots2 === 1 ? "" : "s"}` : ""}` : ""}</small></button>`).join("")
       : `<p class="empty">No Show Prep lists with books yet. Build one on the Show Prep page (it works on a tablet), then press Re-read.</p>`;
     $("prepLoad").disabled = prepPick < 0;
   }
@@ -2705,14 +2714,15 @@ body.mode-display #btnHome2 { display: none !important; }
     $("prepMsg").textContent = ""; $("prepSub").textContent = "Reading the Show Prep lists…"; $("prepList").innerHTML = ""; $("prepLoad").disabled = true;
     try {
       const rows = await readPrep(), head = rows[0] || [], width = Math.max(0, ...rows.map(r => r.length));
-      const isPair = i => /2nd\s*book|second\s*book|\bpair/i.test(String(head[i] || ""));
+      const isPair = i => /(2nd|3rd|4th|second|third|fourth)\s*book$|\bpair/i.test(String(head[i] || ""));
       for (let i = 0; i < width; i++) {
         if (isPair(i)) continue;
         const cell = (r, k) => String((r && r[k]) || "").trim();
-        const pairCol = i + 1 < width + 1 && isPair(i + 1) ? i + 1 : null;
-        // each row is one lot on the table: the book, plus its 2nd book when the row has one
+        // pairCol = the last of the "2nd book", "3rd book", "4th book" columns that follow this one (null when there are none)
+        let pairCol = null; for (let k = i + 1; k < width && isPair(k); k++) pairCol = k;
+        // each row is one lot on the table: the book, plus the books bundled with it (up to 4 in all)
         // a divider row ("— Set 2 —", written by Show Prep) starts a new set; it shows up as "DIV" here
-        const prows = rows.slice(1).map(r => /^\W*set\b/i.test(cell(r, i)) ? "DIV" : [cell(r, i), pairCol != null ? cell(r, pairCol) : ""].filter(Boolean)).filter(x => x === "DIV" || x.length);
+        const prows = rows.slice(1).map(r => /^\W*set\b/i.test(cell(r, i)) ? "DIV" : Array.from({ length: (pairCol ?? i) - i + 1 }, (_, k) => cell(r, i + k)).filter(Boolean)).filter(x => x === "DIV" || x.length);
         const isbns = prows.filter(x => x !== "DIV").flat();
         const name = String(head[i] || "").trim() || "Column " + colLetter(i);
         const hasDiv = prows.includes("DIV"), nsets = hasDiv ? prows.reduce((a, x, k) => { if (x === "DIV") a.open = false; else if (!a.open) { a.open = true; a.n++; } return a; }, { n: 0, open: false }).n : null;
@@ -2751,7 +2761,7 @@ body.mode-display #btnHome2 { display: none !important; }
         });
       } else c.isbns.forEach(x => { const d = digits(x).toLowerCase(); if (d.length >= 10) list.push([next++, d]); });
       if ($("prepClear").checked && mcpRef) {
-        try { const n = Math.max(c.rowsUsed, c.isbns.length), lastCol = c.pairCol != null ? c.pairCol : c.i; await mcpRef.callTool("Google Sheets", "update_values", { spreadsheetId: SHEET_ID, range: `'${PREP_TAB}'!${colLetter(c.i)}2:${colLetter(lastCol)}${n + 1}`, values: Array.from({ length: n }, () => lastCol === c.i ? [""] : ["", ""]) }, { cache: false }); } catch {}
+        try { const n = Math.max(c.rowsUsed, c.isbns.length), lastCol = c.pairCol != null ? c.pairCol : c.i; await mcpRef.callTool("Google Sheets", "update_values", { spreadsheetId: SHEET_ID, range: `'${PREP_TAB}'!${colLetter(c.i)}2:${colLetter(lastCol)}${n + 1}`, values: Array.from({ length: n }, () => Array(lastCol - c.i + 1).fill("")) }, { cache: false }); } catch {}
       }
       try {
         localStorage.setItem("spotlight.playlist", JSON.stringify({ list, cur: null, det: null, ret: null, shown: [], next }));
@@ -2769,14 +2779,14 @@ body.mode-display #btnHome2 { display: none !important; }
     if (r.missed.length && !$("btnRefresh").disabled) setTimeout(() => $("btnRefresh").click(), 50);
     if (how === "replace" && playlist.length) gotoEntry(0, true);
     $("prepModal").hidden = true;
-    const msg = `Loaded "${c.name}": ${r.added} book${r.added === 1 ? "" : "s"}` + (r.sets ? ` in ${r.sets} set${r.sets === 1 ? "" : "s"}${r.lots ? `, ${r.lots} two-book lot${r.lots === 1 ? "" : "s"}` : ""}` : "") + (how === "append" ? " added to the end" : "") + (r.missed.length ? ` · ${r.missed.length} not in the sheet yet` : "");
+    const msg = `Loaded "${c.name}": ${r.added} book${r.added === 1 ? "" : "s"}` + (r.sets ? ` in ${r.sets} set${r.sets === 1 ? "" : "s"}${r.lots ? `, ${r.lots} bundle${r.lots === 1 ? "" : "s"}` : ""}` : "") + (how === "append" ? " added to the end" : "") + (r.missed.length ? ` · ${r.missed.length} not in the sheet yet` : "");
     toast(msg, how === "replace" && snap.list.length ? { label: "Undo", run: () => {
       playlist = snap.list; curId = snap.cur; detourFrom = snap.det; returnId = snap.ret; shownIds = snap.shown; plChanged(); if (curId) { const k = playlist.findIndex(x => x.id === curId); if (k >= 0) gotoEntry(k, true); }
     } } : null, 8000);
     if ($("prepClear").checked && mcpRef) {
       try {
         const n = Math.max(c.rowsUsed, c.isbns.length), lastCol = c.pairCol != null ? c.pairCol : c.i;
-        await mcpRef.callTool("Google Sheets", "update_values", { spreadsheetId: SHEET_ID, range: `'${PREP_TAB}'!${colLetter(c.i)}2:${colLetter(lastCol)}${n + 1}`, values: Array.from({ length: n }, () => lastCol === c.i ? [""] : ["", ""]) }, { cache: false });
+        await mcpRef.callTool("Google Sheets", "update_values", { spreadsheetId: SHEET_ID, range: `'${PREP_TAB}'!${colLetter(c.i)}2:${colLetter(lastCol)}${n + 1}`, values: Array.from({ length: n }, () => Array(lastCol - c.i + 1).fill("")) }, { cache: false });
       } catch { toast("Playlist loaded, but the Show Prep list couldn't be emptied. Empty it on the Show Prep page.", null, 6000); }
     }
   };
@@ -2997,7 +3007,7 @@ body.mode-display #btnHome2 { display: none !important; }
         const tps = Array.isArray(b.tropes) ? b.tropes : [];
         return `<div class="bk">${gs.length ? `<div class="tg">${gs.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}<div class="tt">${esc(b.title)}</div>${b.sno ? `<div class="sr">${b.sname ? `<span class="sn">${esc(b.sname)}</span>` : ""}<b class="no">${esc(b.sno)}</b></div>` : b.series ? `<div class="sr"><span class="sn">${esc(b.series)}</span></div>` : ""}${b.author ? `<div class="au">by ${esc(b.author)}</div>` : ""}${grs || b.spice ? `<div class="sc">${grs}${tvSpice(b.spice)}</div>` : ""}${tps.length ? `<div class="tp">${tps.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${b.blurb ? `<p class="bl">${esc(b.blurb)}</p>` : ""}</div>`;
       };
-      return `<div class="tvcard${bks.length > 1 ? " pair" : ""}"><span class="ln">${l.n}</span>${bks.map(one).join("")}</div>`;
+      return `<div class="tvcard${bks.length > 1 ? " pair" : ""}${bks.length > 2 ? " many" : ""}"><span class="ln">${l.n}</span>${bks.map(one).join("")}</div>`;
     }).join("");    fitTvPairs();
   }
   // Doubles: shrink each two-book card's text until both books fit (title, author, scores stay readable).
@@ -3007,6 +3017,7 @@ body.mode-display #btnHome2 { display: none !important; }
         card.classList.remove("tight", "tighter"); card.style.removeProperty("--pz");
         const over = () => [...card.querySelectorAll(".bk")].some(b => b.scrollHeight > b.clientHeight + 1);
         let z = 1;
+        if (card.classList.contains("many")) { if (over()) card.classList.add("tighter"); if (over()) card.classList.add("tight"); }
         while (over() && z > .55) { z = Math.round((z - .05) * 100) / 100; card.style.setProperty("--pz", z); }
         if (over()) card.classList.add("tight");
         if (over()) card.classList.add("tighter");

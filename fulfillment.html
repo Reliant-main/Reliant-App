@@ -208,9 +208,12 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     </section>
 
     <section class="panel" id="pendPanel" hidden>
-      <div><h2>Giveaways waiting for a book</h2><span class="sub">Won during the show and logged by the Ticket System. Assign the book each winner gets.</span></div>
-      <input type="search" class="search" id="pq" style="width:100%" placeholder="Search waiting giveaways by winner or buyer #" autocomplete="off" aria-label="Search waiting giveaways">
-      <div id="pendList"></div>
+      <div class="ph"><div><h2>Giveaways waiting for a book <span class="pill" id="pendCount"></span></h2><span class="sub" id="pendSub">Won during the show and logged by the Ticket System. Assign the book each winner gets.</span></div>
+        <button class="btn sm" type="button" id="pendTog" aria-expanded="true" aria-controls="pendBody">Minimize</button></div>
+      <div id="pendBody" style="display:contents">
+        <input type="search" class="search" id="pq" style="width:100%" placeholder="Search waiting giveaways by winner or buyer #" autocomplete="off" aria-label="Search waiting giveaways">
+        <div id="pendList"></div>
+      </div>
     </section>
 
     <section class="panel">
@@ -715,6 +718,7 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
   }
   function drawPending() {
     $("pendPanel").hidden = !D.pending.length;
+    $("pendCount").textContent = int(D.pending.length);
     const pv = $("pq").value.trim().toLowerCase().replace(/^buyer\s*/, "").replace("#", "");
     const list = D.pending.filter(p => !pv || String(p.user).toLowerCase().includes(pv) || String(p.buyer) === pv || shortName(showOf(p)).toLowerCase().includes(pv));
     $("pendList").innerHTML = `<div style="display:grid;gap:8px">${list.map(pendRow).join("") || '<p class="empty">No waiting giveaway matches.</p>'}</div>`;
@@ -725,6 +729,17 @@ details.cust .items { padding: 0 8px 10px 20px; font-size: 13px; color: var(--in
     openAssign = openAssign === a.dataset.assign ? "" : a.dataset.assign;
     drawPending(); drawSales();
   });
+
+  // Minimize the waiting giveaways to their heading and count (remembered on this computer)
+  function setPendOpen(open) {
+    $("pendBody").style.display = open ? "contents" : "none";
+    $("pendSub").hidden = !open;
+    $("pendTog").textContent = open ? "Minimize" : "Show";
+    $("pendTog").setAttribute("aria-expanded", String(open));
+    ls.set("ful.pendOpen", open ? "1" : "0");
+  }
+  $("pendTog").onclick = () => setPendOpen($("pendBody").style.display === "none");
+  setPendOpen(ls.get("ful.pendOpen") !== "0");
 
   function setSalesOpen(open) {
     $("salesBody").style.display = open ? "contents" : "none";
