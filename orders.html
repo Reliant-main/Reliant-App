@@ -644,49 +644,45 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     return o;
   }
   // Faire invoice PDF: one brand's order (Faire splits a checkout into one order per brand, each with its own
-  // order #, shipping and invoice). Item lines wrap: "Title | default - SKU GTIN $price qty $subtotal" then "#ISBN" on the next line.
+  // order #, shipping and invoice). Read by COLUMN (Item, SKU, GTIN, Price, Qty, Item Subtotal), using where each piece of
+  // text sits on the page, because brands differ: SKU or GTIN can be blank, the ISBN can be the GTIN, the SKU or only the
+  // "#..." in the title, and long numbers and titles wrap onto the next rows.
+  // An order that hasn't shipped is a PRO FORMA (its slanted watermark is dropped in pdfLines).
   function readFairePdf(lines) {
     const o = blank(SUPPLIER_FILES.faire, ["Item", "ISBN", "Price", "Qty", "Subtotal"]);
-    // An order that hasn't shipped is a PRO FORMA: the watermark's words can land on any row, the total is "Estimated total
-    // (not payable) with ...", and free shipping reads "Free shipping with Insider Free".
-    lines = lines.map(l => l.replace(/\bPRO FORMA\b/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
-    const all = lines.join("\n"); let m, cur = null;
+    const all = lines.join("\n"), amt = re => { const m = all.match(re); return m ? numv(m[1]) : NaN; }; let m;
     if ((m = all.match(/Order #\s*([A-Z0-9]+)\s+placed on\s+([A-Za-z]+\.?\s+\d{1,2},\s*\d{4})/i))) { o.orderNo = m[1]; o.orderDate = toISO(m[2]); }
-    if ((m = all.match(/^Subtotal\s+\$([\d,]+\.\d{2})/m))) o.invSub = numv(m[1]);
-    if ((m = all.match(/^Shipping\s+\$([\d,]+\.\d{2})/m))) o.shipping = numv(m[1]);
-    if ((m = all.match(/^(?:Sales )?Tax\s+\$([\d,]+\.\d{2})/m))) o.tax = numv(m[1]);
-    if ((m = all.match(/^(?:Discount|Promo|Credit)[^$\n]*-?\$([\d,]+\.\d{2})/mi))) o.coupon = numv(m[1]);
-    if ((m = all.match(/(?:Total paid|Estimated total \(not payable\)) with[^$]*\$([\d,]+\.\d{2})/))) o.invTotal = numv(m[1]);
-    // the brand: the line after "Invoice issued for and on behalf of", minus the bill-to / ship-to names repeated after it
-    const bi = lines.findIndex(l => /Invoice issued for and on behalf of/i.test(l));
-    if (bi >= 0 && lines[bi + 1]) {
-      const w = lines[bi + 1].split(" ");
-      for (let k = Math.floor(w.length / 3); k >= 1; k--) {
-        const a = w.slice(-k).join(" "), b = w.slice(-2 * k, -k).join(" ");
-        if (a === b) { o.brand = w.slice(0, -2 * k).join(" "); break; }
-      }
-      if (!o.brand) o.brand = lines[bi + 1];
-    }
     if ((m = all.match(/Shipped date:\s*([A-Za-z]+\.?\s+\d{1,2},\s*\d{4})/))) o.shipped = toISO(m[1]);
+    o.invSub = amt(/^Subtotal\s+\$([\d,]+\.\d{2})/m);
+    o.shipping = amt(/^(?:Estimated )?Shipping\s+\$([\d,]+\.\d{2})/mi) || 0;
+    o.tax = amt(/^(?:Estimated )?(?:Sales )?Tax\s+\$([\d,]+\.\d{2})/mi) || 0;
+    o.coupon = amt(/^(?:Discount|Promo|Credit)[^$\n]*-?\$([\d,]+\.\d{2})/mi) || 0;
+    o.invTotal = amt(/(?:Total paid|Estimated total \(not payable\)|To pay) with[^$]*\$([\d,]+\.\d{2})/);
+    o.duties = amt(/estimated \$([\d,]+\.\d{2}) in duties/i) || 0;
+    const rows = lines.rows || [], at = (r, t) => { const it = r.items.find(x => x.s.trim() === t); return it ? it.x : NaN; };
+    const bi = rows.findIndex(r => r.items.some(x => /^Invoice issued for and on behalf of/i.test(x.s.trim())));
+    if (bi >= 0 && rows[bi + 1]) { const bill = at(rows[bi], "Bill to:"); o.brand = rows[bi + 1].items.filter(x => !(x.x >= bill - 3)).map(x => x.s.trim()).join(" "); }
+    let col = null, cur = null;
     const finish = () => {
       if (!cur) return;
       const nm = cur.name.join(" ").replace(/\s+/g, " ").trim(), im = nm.match(/#(\d{13}|\d{9}[\dX])\b/);
-      const title = nm.split(" | ")[0].replace(/\s*\|\s*$/, "").replace(/\s*:$/, "").trim();
-      o.lines.push({ raw: [title, im ? im[1] : cur.gtin, money(cur.unit), cur.qty, money(cur.sub)], isbn: im ? im[1] : cur.gtin, title, author: "", qty: cur.qty, unit: cur.unit });
+      const isbn = [cur.gtin, im && im[1], cur.sku].find(c => c && isbnOk(c)) || (/^97[89]/.test(cur.gtin) ? cur.gtin : "");
+      const title = nm.split(/\s+\|(?:\s+|$)/)[0].replace(/\s*:$/, "").trim();
+      o.lines.push({ raw: [title, isbn || cur.gtin || cur.sku || "none", money(cur.unit), cur.qty, money(cur.sub)], isbn, title, author: "", qty: cur.qty, unit: cur.unit });
       cur = null;
     };
-    for (const ln of lines) {
-      const s = ln.trim();
-      const p = s.match(/^(.*?)((?:(?:^|\s+)\d{8,14}){0,2})\s+\$([\d,]+\.\d{2})\s+(\d+)\s+\$([\d,]+\.\d{2})$/);
-      if (p) {
-        // SKU and GTIN can each be blank, and a long one is cut off with its last digit on the next row, so the #ISBN in the title wins.
-        finish(); cur = { gtin: p[2].trim().split(" ").pop(), unit: numv(p[3]), qty: +p[4], sub: numv(p[5]), name: [p[1]] };
-        if (/#(\d{13}|\d{9}[\dX])$/.test(p[1])) finish();
-        continue;
+    for (const r of rows) {
+      if (isFinite(at(r, "SKU")) && isFinite(at(r, "GTIN")) && isFinite(at(r, "Price"))) { finish(); col = { sku: at(r, "SKU"), gtin: at(r, "GTIN"), price: at(r, "Price") }; continue; }
+      if (!col) continue;
+      const name = [], sku = [], gtin = [], nums = [];
+      for (const { x, s } of r.items) {
+        const t = s.trim();
+        if (x < col.sku - 3) name.push(t); else if (x < col.gtin - 3) sku.push(t); else if (x < col.price - 3 && !/^\$/.test(t)) gtin.push(t); else nums.push(t);
       }
-      if (/^(Subtotal|Free shipping|Estimated total|Shipping|Tax|Sales Tax|Discount|Charges and Refunds)\b/i.test(s)) { finish(); continue; }
-      if (cur && /^\d( \d)?$/.test(s)) { if (/^97[89]\d{9}$/.test(cur.gtin)) cur.gtin += s.slice(-1); continue; }
-      if (cur) { cur.name.push(s.replace(/(\s+\d){1,2}$/, "")); if (/#\d{9,13}/.test(s)) finish(); }
+      const p = nums.join(" ").match(/^\$([\d,]+\.\d{2}) (\d[\d,]*) \$([\d,]+\.\d{2})$/);
+      if (p) { finish(); cur = { name, sku: sku.join(""), gtin: gtin.join(""), unit: numv(p[1]), qty: numv(p[2]), sub: numv(p[3]) }; continue; }
+      if (nums.length) { finish(); continue; }
+      if (cur) { cur.name.push(...name); cur.sku += sku.join(""); cur.gtin += gtin.join(""); }
     }
     finish();
     return o;
@@ -772,15 +768,16 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     if (!pdfReady) pdfReady = (async () => { await loadScript(PDFJS + "pdf.min.js"); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; })();
     await pdfReady;
     const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise, out = [];
+    out.rows = []; // the same rows, with where each piece of text sits
     for (let p = 1; p <= doc.numPages; p++) {
       const tc = await (await doc.getPage(p)).getTextContent(), rows = [];
       for (const it of tc.items) {
-        if (!it.str || !it.str.trim()) continue;
+        if (!it.str || !it.str.trim() || Math.abs(it.transform[1]) > 0.01) continue; // slanted text is a watermark
         const y = it.transform[5], x = it.transform[4];
         let row = rows.find(r => Math.abs(r.y - y) < 2.5); if (!row) rows.push(row = { y, items: [] });
         row.items.push({ x, s: it.str });
       }
-      rows.sort((a, b) => b.y - a.y).forEach(r => out.push(r.items.sort((a, b) => a.x - b.x).map(i => i.s.trim()).join(" ").replace(/\s+/g, " ")));
+      rows.sort((a, b) => b.y - a.y).forEach(r => { out.push(r.items.sort((a, b) => a.x - b.x).map(i => i.s.trim()).join(" ").replace(/\s+/g, " ")); out.rows.push(r); });
     }
     return out;
   }
@@ -833,6 +830,7 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     else out.push({ warn: true, t: `Lines add up to ${money(linesAll)}. This file has no invoice subtotal to compare, so check it against the supplier's order page.` });
     if (isFinite(o.invTotal)) { const t = linesAll + (o.shipping || 0) + (o.tax || 0) - (o.coupon || 0), ok = Math.abs(t - o.invTotal) < 0.02; out.push({ ok, tot: !ok, t: ok ? `Order total matches: ${money(o.invTotal)} (shipping ${money(o.shipping || 0)}${o.tax ? ", tax " + money(o.tax) : ""}).` : `Books + shipping + tax come to ${money(t)}, but the order total is ${money(o.invTotal)}.` }); }
     if (o.basis && totalGap(o)) for (const c of out) if (c.tot) { c.ok = undefined; c.warn = true; c.t += o.basis === "invoice" ? " Using the invoice totals." : " Using the book lines as listed."; }
+    if (o.duties) out.push({ warn: true, t: `Faire estimates ${money(o.duties)} in import duties & fees, charged when it crosses the border. That isn't in these costs.` });
     if (!o.orderNo) out.push({ ok: false, t: "No order number found. Type it in above." });
     else if (o.dupe()) out.push({ ok: false, t: `Order #${o.orderNo} is already recorded.` });
     else out.push({ ok: true, t: `Order #${o.orderNo} isn't recorded yet.` });
