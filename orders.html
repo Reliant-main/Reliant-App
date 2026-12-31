@@ -647,13 +647,16 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
   // order #, shipping and invoice). Item lines wrap: "Title | default - SKU GTIN $price qty $subtotal" then "#ISBN" on the next line.
   function readFairePdf(lines) {
     const o = blank(SUPPLIER_FILES.faire, ["Item", "ISBN", "Price", "Qty", "Subtotal"]);
+    // An order that hasn't shipped is a PRO FORMA: the watermark's words can land on any row, the total is "Estimated total
+    // (not payable) with ...", and free shipping reads "Free shipping with Insider Free".
+    lines = lines.map(l => l.replace(/\bPRO FORMA\b/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
     const all = lines.join("\n"); let m, cur = null;
     if ((m = all.match(/Order #\s*([A-Z0-9]+)\s+placed on\s+([A-Za-z]+\.?\s+\d{1,2},\s*\d{4})/i))) { o.orderNo = m[1]; o.orderDate = toISO(m[2]); }
     if ((m = all.match(/^Subtotal\s+\$([\d,]+\.\d{2})/m))) o.invSub = numv(m[1]);
     if ((m = all.match(/^Shipping\s+\$([\d,]+\.\d{2})/m))) o.shipping = numv(m[1]);
     if ((m = all.match(/^(?:Sales )?Tax\s+\$([\d,]+\.\d{2})/m))) o.tax = numv(m[1]);
     if ((m = all.match(/^(?:Discount|Promo|Credit)[^$\n]*-?\$([\d,]+\.\d{2})/mi))) o.coupon = numv(m[1]);
-    if ((m = all.match(/Total paid with[^$]*\$([\d,]+\.\d{2})/))) o.invTotal = numv(m[1]);
+    if ((m = all.match(/(?:Total paid|Estimated total \(not payable\)) with[^$]*\$([\d,]+\.\d{2})/))) o.invTotal = numv(m[1]);
     // the brand: the line after "Invoice issued for and on behalf of", minus the bill-to / ship-to names repeated after it
     const bi = lines.findIndex(l => /Invoice issued for and on behalf of/i.test(l));
     if (bi >= 0 && lines[bi + 1]) {
@@ -668,15 +671,21 @@ tr.off td { opacity: .4; } tr.flag td { background: rgba(239,107,107,.10); }
     const finish = () => {
       if (!cur) return;
       const nm = cur.name.join(" ").replace(/\s+/g, " ").trim(), im = nm.match(/#(\d{13}|\d{9}[\dX])\b/);
-      const title = nm.split(" | ")[0].replace(/\s*\|\s*$/, "").trim();
+      const title = nm.split(" | ")[0].replace(/\s*\|\s*$/, "").replace(/\s*:$/, "").trim();
       o.lines.push({ raw: [title, im ? im[1] : cur.gtin, money(cur.unit), cur.qty, money(cur.sub)], isbn: im ? im[1] : cur.gtin, title, author: "", qty: cur.qty, unit: cur.unit });
       cur = null;
     };
     for (const ln of lines) {
       const s = ln.trim();
-      const p = s.match(/^(.*?)\s*(\d{8,13})\s+(\d{8,13})\s+\$([\d,]+\.\d{2})\s+(\d+)\s+\$([\d,]+\.\d{2})$/);
-      if (p) { finish(); cur = { gtin: p[3], unit: numv(p[4]), qty: +p[5], sub: numv(p[6]), name: [p[1]] }; continue; }
-      if (/^(Subtotal|Shipping|Tax|Sales Tax|Discount|Charges and Refunds)\b/i.test(s)) { finish(); continue; }
+      const p = s.match(/^(.*?)((?:(?:^|\s+)\d{8,14}){0,2})\s+\$([\d,]+\.\d{2})\s+(\d+)\s+\$([\d,]+\.\d{2})$/);
+      if (p) {
+        // SKU and GTIN can each be blank, and a long one is cut off with its last digit on the next row, so the #ISBN in the title wins.
+        finish(); cur = { gtin: p[2].trim().split(" ").pop(), unit: numv(p[3]), qty: +p[4], sub: numv(p[5]), name: [p[1]] };
+        if (/#(\d{13}|\d{9}[\dX])$/.test(p[1])) finish();
+        continue;
+      }
+      if (/^(Subtotal|Free shipping|Estimated total|Shipping|Tax|Sales Tax|Discount|Charges and Refunds)\b/i.test(s)) { finish(); continue; }
+      if (cur && /^\d( \d)?$/.test(s)) { if (/^97[89]\d{9}$/.test(cur.gtin)) cur.gtin += s.slice(-1); continue; }
       if (cur) { cur.name.push(s.replace(/(\s+\d){1,2}$/, "")); if (/#\d{9,13}/.test(s)) finish(); }
     }
     finish();
