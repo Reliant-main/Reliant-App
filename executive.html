@@ -95,7 +95,7 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20
 .day .span.start.end { border-radius: 4px; }
 .chip { display: flex; align-items: center; gap: 4px; font: 500 11px/1.3 var(--f-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .chip i { width: 7px; height: 7px; border-radius: 2px; flex: none; }
-.chip.done { opacity: .5; text-decoration: line-through; }
+.chip.done { opacity: .6; }
 .chip.auto { color: var(--ink-2); font-style: italic; }
 .chip span { overflow: hidden; text-overflow: ellipsis; }
 .more { font: 500 10.5px var(--f-mono); color: var(--muted); }
@@ -200,6 +200,45 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
 
 /* tighter top now the App's top bar and sidebar frame every page */
 .wrap { padding-top: 14px; }
+
+/* calendar v2: hosts, week view, payments */
+.day { cursor: pointer; }
+.day.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.chip { border-left: 3px solid var(--c, var(--muted)); background: color-mix(in srgb, var(--c, var(--muted)) 16%, transparent); border-radius: 4px; padding: 2px 5px; cursor: pointer; flex: none; }
+.chip:hover { background: color-mix(in srgb, var(--c, var(--muted)) 30%, transparent); }
+.chip:focus-visible, .blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chip.off, .blk.off { text-decoration: line-through; opacity: .55; }
+.chip b { font-weight: 700; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.toolbar .grow { flex: 1; }
+.toolbar h2 { min-width: 10ch; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+.filters select { padding: 5px 8px; font-size: 13px; }
+.week { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.week .wh { text-align: center; padding: 6px 2px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); cursor: pointer; font-size: 12.5px; color: var(--ink-2); background: transparent; border-top: 0; border-right: 0; }
+.week .wh b { display: block; font-size: 17px; color: var(--ink); }
+.week .wh.today b { color: var(--gilt); } .week .wh.sel { background: var(--accent-wash); }
+.week .ad { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px; display: flex; flex-direction: column; gap: 2px; min-height: 26px; min-width: 0; }
+.week .hrs { position: relative; } .week .hrs span { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+.week .col { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 43px, var(--line) 43px 44px); }
+.week .col.drop, .week .ad.drop { background-color: var(--accent-wash); }
+.blk { position: absolute; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 24%, var(--surface)); border-radius: 5px; padding: 3px 6px; font-size: 12px; line-height: 1.25; overflow: hidden; cursor: pointer; color: var(--ink); }
+.blk b { display: block; } .blk small { color: var(--ink-2); font-size: 11px; }
+.agenda { display: none; }
+.pays { display: flex; flex-direction: column; gap: 6px; }
+.payrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface-2); }
+.payrow.late { border-color: var(--bad); } .payrow .amt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.payrow .late-t { color: var(--bad); font-weight: 600; }
+.duo { display: flex; gap: 18px; flex-wrap: wrap; } .duo div { display: flex; flex-direction: column; } .duo b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.kind { display: grid; grid-template-columns: repeat(3, 1fr); } .kind button { text-align: center; }
+.dows { display: flex; gap: 5px; flex-wrap: wrap; } .dows button { width: 40px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font: 600 12.5px var(--f-ui); cursor: pointer; }
+.dows button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #0b1a14); border-color: var(--accent); }
+.hostpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .hostpick label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 13.5px; cursor: pointer; } .hostpick input[type=checkbox] { width: auto; }
+.hostpick i, .hdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.scopes { display: flex; flex-direction: column; gap: 8px; } .scopes label { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; } .scopes label:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); }
+.scopes input { width: auto; grid-row: 1 / span 2; } .scopes small { color: var(--ink-2); }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 10px 16px; font-size: 14px; z-index: 50; }
+@media (max-width: 700px) { .week { display: none; } .agenda { display: flex; flex-direction: column; gap: 8px; } .agenda .chip { white-space: normal; } .day .chip { display: none; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -223,28 +262,32 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
   <div class="loading" id="loading">Loading…</div>
 
   <div id="app" hidden>
-    <section class="panel" id="alertsPanel">
-      <div class="ph"><h3>Alerts</h3><span class="sub" id="alertsSub"></span><span class="grow"></span><button class="btn sm" id="btnAlertsAll" type="button" hidden></button></div>
-      <div class="alerts" id="alerts"></div>
-    </section>
-
-    <div class="main" style="margin-top:18px">
-      <section class="panel">
-        <div class="monthbar">
-          <button class="btn" id="mPrev" type="button" aria-label="Previous month">‹</button>
-          <h2 id="mName"></h2>
-          <button class="btn" id="mNext" type="button" aria-label="Next month">›</button>
+    <div class="main">
+      <section class="panel" id="calPanel">
+        <div class="toolbar">
+          <button class="btn" id="mPrev" type="button" aria-label="Earlier">‹</button>
           <button class="btn" id="mToday" type="button">Today</button>
+          <button class="btn" id="mNext" type="button" aria-label="Later">›</button>
+          <h2 id="mName"></h2>
           <span class="grow"></span>
-          <button class="btn primary" id="btnAdd" type="button">+ Add event</button>
+          <span class="seg" id="segView"><button type="button" data-v="month">Month</button><button type="button" data-v="week">Week</button></span>
+          <button class="btn primary" id="btnAdd" type="button">+ Add</button>
         </div>
-        <div class="viewbar" id="viewbar" role="group" aria-label="What the calendar shows"></div>
-        <div class="cal" id="cal"></div>
+        <div class="filters" id="viewbar" role="group" aria-label="What the calendar shows"></div>
+        <div id="cal"></div>
         <div class="legend" id="legend"></div>
       </section>
 
-      <aside class="panel notes" id="notes" aria-live="polite"></aside>
+      <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+        <aside class="panel notes" id="notes" aria-live="polite" style="position:static;max-height:none"></aside>
+        <section class="panel" id="payPanel"></section>
+      </div>
     </div>
+
+    <section class="panel" id="alertsPanel" style="margin-top:18px">
+      <div class="ph"><h3>Alerts</h3><span class="sub" id="alertsSub"></span><span class="grow"></span><button class="btn sm" id="btnAlertsAll" type="button" hidden></button></div>
+      <div class="alerts" id="alerts"></div>
+    </section>
 
     <section class="panel review" style="margin-top:18px">
       <div class="ph">
@@ -265,41 +308,56 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
 <!-- Event editor -->
 <dialog id="dlgEvent">
   <form id="evForm" method="dialog">
-    <h2 id="evTitle">Add event</h2>
-    <div class="fld"><label for="fTitle">Title</label><input id="fTitle" required maxlength="140" placeholder="e.g. Rent due, TikTok 11.11 promo, Whatnot payout"></div>
-    <div class="row2">
-      <div class="fld"><label for="fCat">Type</label><select id="fCat"></select></div>
-      <div class="fld"><label for="fPlat">App / platform</label><select id="fPlat"><option value="">None</option></select></div>
+    <h2 id="evTitle">Add</h2>
+    <div class="seg kind" id="kindSeg"><button type="button" data-v="show">Show</button><button type="button" data-v="pay">Payment</button><button type="button" data-v="other">Other</button></div>
+    <div class="fld"><label for="fTitle">Title</label><input id="fTitle" maxlength="140"></div>
+    <div class="row2" data-k="other"><div class="fld"><label for="fCat">Type</label><select id="fCat"></select></div><div class="fld"><span class="lbl">Color</span><div class="swatches" id="fSwatches"></div></div></div>
+    <div class="row2" data-k="show other">
+      <div class="fld"><label for="fPlat">App / platform</label><select id="fPlat"></select></div>
+      <div class="fld" data-k="show"><label for="fStudio">Studio</label><select id="fStudio"><option value="">Not set</option><option>Studio 1</option><option>Studio 2</option></select></div>
     </div>
-    <div class="fld"><span class="lbl">Color</span><div class="swatches" id="fSwatches"></div></div>
-    <div class="row2">
-      <div class="fld"><label for="fStart">Date (or first day)</label><input id="fStart" type="date" required></div>
-      <div class="fld"><label for="fEnd">Last day (for promos and multi-day)</label><input id="fEnd" type="date"></div>
-    </div>
-    <div class="row2">
-      <div class="fld"><label for="fTime1">Start time (optional)</label><input id="fTime1" type="time"></div>
-      <div class="fld"><label for="fTime2">End time (optional)</label><input id="fTime2" type="time"></div>
+    <div class="fld" data-k="show"><span class="lbl">Hosts</span><div class="hostpick" id="fHosts"></div></div>
+    <div class="row2" data-k="pay">
+      <div class="fld"><label for="fAmt">Amount $</label><input id="fAmt" type="number" step="0.01" min="0"></div>
+      <div class="fld"><label for="fDir">Money</label><select id="fDir"><option value="out">Going out (a bill)</option><option value="in">Coming in</option></select></div>
     </div>
     <div class="row3">
-      <div class="fld"><label for="fAmt">Amount $</label><input id="fAmt" type="number" step="0.01" min="0" placeholder="optional"></div>
-      <div class="fld"><label for="fDir">Money</label><select id="fDir"><option value="">—</option><option value="in">Coming in</option><option value="out">Going out</option></select></div>
+      <div class="fld"><label for="fStart" id="lStart">Date</label><input id="fStart" type="date" required></div>
+      <div class="fld" data-k="show other"><label for="fTime1">Starts</label><input id="fTime1" type="time"></div>
+      <div class="fld" data-k="show other"><label for="fTime2">Ends</label><input id="fTime2" type="time"></div>
+    </div>
+    <div class="fld" data-k="other" style="max-width:50%"><label for="fEnd">Last day (for promos and multi-day)</label><input id="fEnd" type="date"></div>
+    <div class="row3">
+      <div class="fld"><label for="fRepeat">Repeats</label><select id="fRepeat"><option value="none">Doesn't repeat</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></div>
+      <div class="fld" data-rep><label for="fEvery" id="lEvery">Every</label><select id="fEvery"></select></div>
+      <div class="fld" data-rep><label for="fUntil">Until (optional)</label><input id="fUntil" type="date"></div>
+    </div>
+    <div class="fld" id="dowRow"><span class="lbl">On these days</span><div class="dows" id="fDows"></div></div>
+    <div class="row2" data-k="pay other">
       <div class="fld"><label for="fRemind">Alert me</label><select id="fRemind"><option value="">No alert</option><option value="0">On the day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="7">1 week before</option><option value="14">2 weeks before</option><option value="30">30 days before</option></select></div>
+      <label class="check" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="fSig"> Color the whole day</label>
     </div>
-    <label class="check"><input type="checkbox" id="fSig"> Significant financial day (colors the whole day)</label>
-    <div class="row2">
-      <div class="fld"><label for="fRepeat">Repeats</label><select id="fRepeat"><option value="none">Doesn't repeat</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></div>
-      <div class="fld"><label for="fUntil">Repeat until (optional)</label><input id="fUntil" type="date"></div>
-    </div>
-    <div class="fld"><label for="fNotes">Details</label><textarea id="fNotes" placeholder="Account, who to call, promo terms, anything worth keeping"></textarea></div>
+    <div class="fld"><label for="fNotes">Notes</label><textarea id="fNotes" style="min-height:64px"></textarea></div>
     <div class="err" id="evErr" role="alert"></div>
     <div class="dlgfoot">
-      <button class="btn danger" type="button" id="evDelete" hidden>Delete</button>
+      <button class="btn danger" type="button" id="evDelete" hidden>Cancel or delete…</button>
       <span class="grow"></span>
-      <button class="btn" type="button" id="evCancel">Cancel</button>
+      <button class="btn" type="button" id="evCancel">Close</button>
       <button class="btn primary" type="submit" id="evSave">Save</button>
     </div>
   </form>
 </dialog>
+
+<!-- which dates a change applies to -->
+<dialog id="dlgScope"><div class="dlg"><h2 id="scT"></h2><p class="sub" id="scD" style="margin:0"></p><div class="scopes" id="scList"></div>
+  <div class="dlgfoot"><span class="grow"></span><button class="btn" type="button" id="scNo">Back</button><button class="btn primary" type="button" id="scYes">Continue</button></div></div></dialog>
+
+<!-- mark a payment paid -->
+<dialog id="dlgPaid"><form class="dlg" id="paidForm" method="dialog"><h2>Mark paid</h2><p class="sub" id="pdWhat" style="margin:0"></p>
+  <div class="row2"><div class="fld"><label for="pdOn">Date paid</label><input id="pdOn" type="date" required></div><div class="fld"><label for="pdAmt">Amount paid $</label><input id="pdAmt" type="number" min="0" step="0.01"></div></div>
+  <div class="err" id="pdErr" role="alert"></div>
+  <div class="dlgfoot"><span class="grow"></span><button class="btn" type="button" id="pdNo">Close</button><button class="btn primary" type="submit" id="pdYes">Mark paid</button></div></form></dialog>
+
 
 <!-- Colors & settings -->
 <dialog id="dlgSettings">
@@ -343,50 +401,73 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
   const wkDay = s => parse(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   const fmtTime = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
   const PALETTE = ["#e5533d", "#2fbf4f", "#a46ee0", "#3987e5", "#d2a54a", "#3fb3b8", "#d55181", "#eb6834", "#8d978f"];
-  const REPEAT = { weekly: "every week", monthly: "every month", yearly: "every year" };
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  // ---------- connection: inside the Workspace frame, or opened on its own ----------
+  // ---------- connection: inside the App's frame, or opened on its own ----------
   let sb = null;
   try { sb = window.parent && window.parent !== window && window.parent.RELIANT && window.parent.RELIANT.sb; } catch {}
   if (!sb && window.supabase && window.RELIANT_CONFIG) sb = window.supabase.createClient(window.RELIANT_CONFIG.supabaseUrl, window.RELIANT_CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
   const today = ymd(new Date());
-  const D = { cats: [], events: [], done: new Set(), dayNotes: {}, settings: { big_payout: 2000, big_bill: 1000, alert_days: 3 }, dismissed: new Set(), showRows: [], plats: [], syncedAt: null, me: null };
-  const st = { month: today.slice(0, 7), day: today, range: ls.get("exec.range") || "7", plat: "all", from: addDays(today, -29), to: today, alertsAll: false, vtypes: null, vplat: ls.get("exec.vplat") || "all" };
-  try { const t = JSON.parse(ls.get("exec.vtypes") || "null"); if (Array.isArray(t) && t.length) st.vtypes = new Set(t); } catch {}
+  const D = { cats: [], events: [], hosts: [], evHosts: {}, view: [], near: [], dayNotes: {}, settings: { big_payout: 2000, big_bill: 1000, alert_days: 3 }, dismissed: new Set(), showRows: [], plats: [], me: null };
+  const st = { mode: ls.get("exec.mode") === "week" ? "week" : "month", day: today, at: today, range: ls.get("exec.range") || "7", plat: "all", from: addDays(today, -29), to: today, alertsAll: false,
+    vtype: ls.get("exec.vtype") || "all", vplat: ls.get("exec.vplat") || "all", vhost: ls.get("exec.vhost") || "all" };
 
   function setStatus(kind, t) { $("dot").className = "sdot " + kind; $("statusText").textContent = t; }
   function showMsg(text, bad) { const m = $("msg"); m.hidden = !text; m.className = "msg" + (bad ? " bad" : ""); m.textContent = text || ""; }
+  let toastT = 0;
+  function toast(t) { document.querySelectorAll(".toast").forEach(x => x.remove()); const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 4000); }
   const catOf = code => D.cats.find(c => c.code === code) || { code, name: code, color: "#8d978f", financial: false };
-  const colorOf = ev => ev.color || catOf(ev.category).color;
+  const hostOf = id => D.hosts.find(h => h.id === id) || { id, name: "?", color: "#8d978f" };
+  const colorOf = o => o.color || (o.category === "show" && o.hosts.length === 1 ? hostOf(o.hosts[0]).color : catOf(o.category).color);
   const platName = code => (D.plats.find(p => p.code === code) || {}).name || code;
+  const dirOf = o => o.money_dir || (o.category === "payout" ? "in" : o.category === "bill" ? "out" : null);
+  const isPay = o => !!dirOf(o) || o.category === "bill" || o.category === "payout";
+  const tShort = t => fmtTime(t).replace(":00", "").replace(" ", "").toLowerCase().replace("m", "");
+  const hostNames = o => o.hosts.map(h => hostOf(h).name).join(" + ");
+  const byTime = (a, b) => (a.start_time || "").localeCompare(b.start_time || "") || a.event_id - b.event_id;
+  const keyOf = o => o.event_id + "|" + o.occ;
+  const find = key => D.view.concat(D.near).find(o => keyOf(o) === key);
 
   async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+  function viewRange() {
+    if (st.mode === "week") { const s = addDays(st.at, -parse(st.at).getDay()); return [s, addDays(s, 6)]; }
+    const f = parse(st.at.slice(0, 7) + "-01"), s = addDays(ymd(f), -f.getDay()), n = f.getDay() + new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+    return [s, addDays(s, (n > 35 ? 42 : n > 28 ? 35 : 28) - 1)];
+  }
+  const calRows = (from, to) => q(sb.rpc("exec_calendar", { p_from: from, p_to: to }));
+  let viewSeq = 0;
+  async function loadView() { const n = ++viewSeq, [a, b] = viewRange(); const r = await calRows(a, b); if (n === viewSeq) D.view = r; return n === viewSeq; }
+  async function loadCal() {
+    const [ev, eh, hosts, near] = await Promise.all([q(sb.from("exec_events").select("*")), q(sb.from("exec_event_hosts").select("*")), q(sb.from("pay_hosts").select("id,name,color,active").order("name")),
+      calRows(addDays(today, -45), addDays(today, 60)), loadView()]);
+    D.events = ev; D.hosts = hosts; D.near = near; D.evHosts = {};
+    eh.forEach(x => (D.evHosts[x.event_id] = D.evHosts[x.event_id] || []).push(x.host_id));
+  }
+  async function reload(msg) { await loadCal(); renderAll(); if (msg) toast(msg); }
+
   async function load() {
-    if (!sb) { $("loading").hidden = true; showMsg("The Workspace couldn't load. Check the internet connection and reload.", true); return; }
+    if (!sb) { $("loading").hidden = true; showMsg("The App couldn't load. Check the internet connection and reload.", true); return; }
     $("btnRefresh").disabled = true; setStatus("busy", "Loading…");
     try {
       const { data: s } = await sb.auth.getSession();
-      if (!s.session) { $("loading").hidden = true; setStatus("err", "Not signed in"); showMsg("Sign in on the Workspace home screen first, then open Executive.", true); return; }
+      if (!s.session) { $("loading").hidden = true; setStatus("err", "Not signed in"); showMsg("Sign in on the App's home screen first, then open Executive.", true); return; }
       D.me = await q(sb.rpc("my_staff"));
       if (!D.me || D.me.role !== "owner") { $("loading").hidden = true; setStatus("err", "Owners only"); showMsg("Executive is for owner accounts only.", true); return; }
-      const [cats, events, done, notes, settings, dism, showsData, plats] = await Promise.all([
+      const [cats, notes, settings, dism, showsData, plats] = await Promise.all([
         q(sb.from("exec_categories").select("*").order("sort")),
-        q(sb.from("exec_events").select("*").order("start_date")),
-        q(sb.from("exec_event_done").select("event_id,occ_date")),
         q(sb.from("exec_day_notes").select("*")),
         q(sb.from("exec_settings").select("*").eq("id", 1).maybeSingle()),
         q(sb.from("exec_dismissed").select("key")),
         q(sb.rpc("shows_export")),
-        q(sb.from("platforms").select("code,name").order("code"))
+        q(sb.from("platforms").select("code,name").order("code")),
+        loadCal()
       ]);
-      D.cats = cats; D.events = events;
-      D.done = new Set(done.map(d => d.event_id + "|" + d.occ_date));
+      D.cats = cats;
       D.dayNotes = Object.fromEntries(notes.map(n => [n.day, n]));
       if (settings) D.settings = { ...settings, big_payout: num(settings.big_payout), big_bill: num(settings.big_bill) };
       D.dismissed = new Set(dism.map(d => d.key));
       D.plats = plats || [];
-      D.syncedAt = showsData.synced_at ? new Date(showsData.synced_at) : null;
       // shows_export rows: [id, name, date, platform, type, status, books, sales, canceled, R's, speed round, net, profit, giveaways, profit after giveaways]
       D.showRows = (showsData.shows || []).map(a => ({ show_id: a[0], name: a[1], show_date: String(a[2]).slice(0, 10), platform_code: a[3], platform_name: platName(a[3]), show_type: a[4] || "new", books_sold: num(a[6]), revenue: num(a[7]), profit: num(a[12]) })).filter(r => r.books_sold > 0);
       showMsg("");
@@ -399,44 +480,23 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
     } finally { $("btnRefresh").disabled = false; }
   }
 
-  // ---------- event occurrences (repeats and multi-day spans) ----------
-  function occurrences(ev, from, to) {
-    const len = ev.end_date ? daysBetween(ev.start_date, ev.end_date) : 0;
-    const out = [];
-    const until = ev.repeat_until && ev.repeat_until < to ? ev.repeat_until : to;
-    const push = s => { const e = addDays(s, len); if (e >= from && s <= to) out.push({ ev, occ: s, end: e }); };
-    if (ev.repeat === "none") { push(ev.start_date); return out; }
-    const base = parse(ev.start_date);
-    for (let i = 0; i < 2000; i++) {
-      let s;
-      if (ev.repeat === "weekly") s = addDays(ev.start_date, 7 * i);
-      else if (ev.repeat === "monthly") { const y = base.getFullYear(), m = base.getMonth() + i; const last = new Date(y, m + 1, 0).getDate(); s = ymd(new Date(y, m, Math.min(base.getDate(), last))); }
-      else { const y = base.getFullYear() + i, last = new Date(y, base.getMonth() + 1, 0).getDate(); s = ymd(new Date(y, base.getMonth(), Math.min(base.getDate(), last))); }
-      if (s > until) break;
-      push(s);
-    }
-    return out;
-  }
-  function occsIn(from, to) { return D.events.flatMap(ev => occurrences(ev, from, to)); }
-  const isDone = o => D.done.has(o.ev.id + "|" + o.occ);
-
   // a day's money color: green = big money in, red = big money out, gold = both; a manual day color wins
-  function dayMoney(day, occs) {
+  function dayMoney(occs) {
     let inn = 0, out = 0, bigIn = false, bigOut = false;
     for (const o of occs) {
-      const a = num(o.ev.amount), cat = catOf(o.ev.category);
-      const dir = o.ev.money_dir || (o.ev.category === "payout" ? "in" : o.ev.category === "bill" ? "out" : null);
+      if (o.canceled) continue;
+      const a = num(o.done && o.paid_amount != null ? o.paid_amount : o.amount), dir = dirOf(o);
       if (dir === "in") inn += a; if (dir === "out") out += a;
-      if (o.ev.significant) { if (dir === "in") bigIn = true; else bigOut = true; }
-      else if (cat.financial && dir === "in" && a >= D.settings.big_payout && a > 0) bigIn = true;
-      else if (cat.financial && dir === "out" && a >= D.settings.big_bill && a > 0) bigOut = true;
+      if (o.significant) { if (dir === "in") bigIn = true; else bigOut = true; }
+      else if (dir === "in" && a >= D.settings.big_payout && a > 0) bigIn = true;
+      else if (dir === "out" && a >= D.settings.big_bill && a > 0) bigOut = true;
     }
     return { bigIn, bigOut, inn, out };
   }
   function dayTint(day, occs) {
     const n = D.dayNotes[day];
     if (n && n.day_color) return { color: n.day_color, badge: n.day_label ? "" : "★" };
-    const m = dayMoney(day, occs);
+    const m = dayMoney(occs);
     if (m.bigIn && m.bigOut) return { color: "var(--both)", badge: "$±" };
     if (m.bigIn) return { color: "var(--in)", badge: "$+" };
     if (m.bigOut) return { color: "var(--out)", badge: "$−" };
@@ -444,259 +504,301 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
   }
 
   // ---------- calendar ----------
+  const tip = o => [o.title, o.start_time && fmtTime(o.start_time) + (o.end_time ? "–" + fmtTime(o.end_time) : ""), o.platform_code && platName(o.platform_code), o.studio, hostNames(o), o.amount != null && money(num(o.amount)), o.canceled && "Canceled"].filter(Boolean).join(" · ");
+  const chip = o => `<span class="chip ${o.canceled ? "off" : ""} ${o.done ? "done" : ""}" style="--c:${esc(colorOf(o))}" data-o="${esc(keyOf(o))}" draggable="${!o.canceled}" role="button" tabindex="0" title="${esc(tip(o))}"><span>${o.start_time ? esc(tShort(o.start_time)) + " " : ""}${o.category === "show" ? `<b>${esc(o.platform_code || "")}</b> ${esc(hostNames(o) || o.title)}` : esc(o.title)}${o.amount != null ? " " + kmoney(num(o.amount)) : ""}${o.done ? " ✓" : ""}</span></span>`;
   function renderCal() {
-    const first = parse(st.month + "-01");
-    const start = new Date(first); start.setDate(1 - first.getDay());
-    const cells = (first.getDay() + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) > 35 ? 42 : 35;
-    const from = ymd(start), to = addDays(from, cells - 1);
-    const occs = occsIn(from, to).filter(visible);
-    $("mName").textContent = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-    let html = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(w => `<div class="wd">${w}</div>`).join("");
-    for (let i = 0; i < cells; i++) {
-      const k = addDays(from, i);
-      const on = occs.filter(o => o.occ <= k && o.end >= k);
-      const spans = on.filter(o => o.end > o.occ).sort((a, b) => a.occ < b.occ ? -1 : a.occ > b.occ ? 1 : a.ev.id - b.ev.id);
-      const singles = on.filter(o => o.end === o.occ).sort((a, b) => (a.ev.start_time || "") < (b.ev.start_time || "") ? -1 : 1);
-      const tint = dayTint(k, on);
-      const note = D.dayNotes[k];
-      const cls = ["day", k.slice(0, 7) !== st.month && "out", k === today && "today", st.day === k && "sel", tint && "tinted"].filter(Boolean).join(" ");
-      const dow = parse(k).getDay();
-      const spanHtml = spans.map(o => {
-        const isStart = o.occ === k || dow === 0, isEnd = o.end === k || dow === 6;
-        return `<div class="span ${o.occ === k ? "start" : "cont"} ${isStart ? "start" : ""} ${isEnd ? "end" : ""}" style="background:${esc(colorOf(o.ev))}" title="${esc(o.ev.title)} · ${short(o.occ)}–${short(o.end)}">${isStart ? esc(o.ev.title) : "&nbsp;"}</div>`;
-      }).join("");
-      const lines = singles.map(o => `<span class="chip ${isDone(o) ? "done" : ""}"><i style="background:${esc(colorOf(o.ev))}"></i><span>${o.ev.start_time ? esc(fmtTime(o.ev.start_time).replace(":00", "").replace(" ", "").toLowerCase()) + " " : ""}${o.ev.platform_code ? `<b>${esc(o.ev.platform_code)}</b> ` : ""}${esc(o.ev.title)}${o.ev.amount ? " " + kmoney(num(o.ev.amount)) : ""}</span></span>`);
-      const maxLines = Math.max(1, 3 - spans.length);
-      const shown = lines.slice(0, maxLines).join("") + (lines.length > maxLines ? `<span class="more">+${lines.length - maxLines} more</span>` : "");
-      const dots = on.slice(0, 6).map(o => `<i style="background:${esc(colorOf(o.ev))}"></i>`).join("") + (note && note.note ? `<i style="background:var(--ink-2)"></i>` : "");
-      const label = `${longDay(k)}${on.length ? `, ${on.length} event${on.length === 1 ? "" : "s"}` : ""}${tint ? ", financial day" : ""}`;
-      html += `<button class="${cls}" type="button" data-d="${k}" aria-label="${esc(label)}" ${tint ? `style="--tint:${tint.color}"` : ""}>
-        <span class="n"><span>${parse(k).getDate()}</span>${tint && tint.badge ? `<span class="badge">${tint.badge}</span>` : note && note.note ? `<span title="Has notes">✎</span>` : ""}</span>
-        ${note && note.day_label ? `<span class="dl">${esc(note.day_label)}</span>` : ""}
-        ${spanHtml}${shown}<span class="dots">${dots}</span>
-      </button>`;
-    }
-    $("cal").innerHTML = html;
-    const usedCats = new Set(D.events.map(e => e.category));
-    $("legend").innerHTML =
-      `<span><i class="sw" style="background:color-mix(in srgb, var(--in) 25%, transparent);border-color:var(--in)"></i>Big money in</span>` +
-      `<span><i class="sw" style="background:color-mix(in srgb, var(--out) 25%, transparent);border-color:var(--out)"></i>Big money out</span>` +
-      `<span><i class="sw" style="background:color-mix(in srgb, var(--both) 25%, transparent);border-color:var(--both)"></i>Both</span>` +
-      D.cats.filter(c => c.active && (usedCats.has(c.code) || ["bill", "payout", "promo"].includes(c.code))).map(c => `<span><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`).join("");
+    $("segView").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === st.mode));
+    const [from, to] = viewRange(), occs = D.view.filter(visible);
+    if (st.mode === "week") { $("mName").textContent = `${short(from)} – ${short(to)}, ${to.slice(0, 4)}`; $("cal").innerHTML = weekHtml(from, occs); }
+    else { $("mName").textContent = parse(st.at).toLocaleDateString("en-US", { month: "long", year: "numeric" }); $("cal").innerHTML = monthHtml(from, daysBetween(from, to) + 1, occs); }
+    const used = new Set(D.view.filter(o => o.category === "show" && !o.canceled).flatMap(o => o.hosts)), cats = new Set(D.view.map(o => o.category));
+    $("legend").innerHTML = [...used].map(h => `<span><i style="background:${esc(hostOf(h).color)}"></i>${esc(hostOf(h).name)}</span>`).join("") +
+      D.cats.filter(c => c.active && cats.has(c.code) && (c.code !== "show" || D.view.some(o => o.category === "show" && o.hosts.length !== 1))).map(c => `<span><i style="background:${esc(c.color)}"></i>${esc(c.code === "show" ? "Show, no host or shared" : c.name)}</span>`).join("") + (D.view.length ? `<span class="sub">Drag anything to another day to move it.</span>` : "");
   }
-  $("cal").onclick = e => {
-    const b = e.target.closest(".day"); if (!b) return;
-    st.day = b.dataset.d;
-    if (st.day.slice(0, 7) !== st.month) st.month = st.day.slice(0, 7);
-    renderCal(); renderNotes();
-    if (innerWidth < 1100) $("notes").scrollIntoView({ behavior: "smooth", block: "start" });
+  function monthHtml(from, cells, occs) {
+    let html = `<div class="cal">` + DOW.map(w => `<div class="wd">${w}</div>`).join("");
+    for (let i = 0; i < cells; i++) {
+      const k = addDays(from, i), on = occs.filter(o => o.day <= k && o.end_day >= k);
+      const spans = on.filter(o => o.end_day > o.day).sort((a, b) => a.day.localeCompare(b.day) || a.event_id - b.event_id), singles = on.filter(o => o.end_day === o.day).sort(byTime);
+      const tint = dayTint(k, on), note = D.dayNotes[k], dow = parse(k).getDay();
+      const cls = ["day", k.slice(0, 7) !== st.at.slice(0, 7) && "out", k === today && "today", st.day === k && "sel", tint && "tinted"].filter(Boolean).join(" ");
+      const spanHtml = spans.map(o => { const s = o.day === k || dow === 0, e = o.end_day === k || dow === 6;
+        return `<div class="span ${o.day === k ? "start" : "cont"} ${s ? "start" : ""} ${e ? "end" : ""}" data-o="${esc(keyOf(o))}" style="background:${esc(colorOf(o))}${o.canceled ? ";opacity:.4" : ""}" title="${esc(tip(o))}">${s ? esc(o.title) : "&nbsp;"}</div>`; }).join("");
+      const max = Math.max(1, 5 - spans.length), n = singles.length > max ? max - 1 : max;
+      html += `<div class="${cls}" role="button" tabindex="0" data-d="${k}" aria-label="${esc(`${longDay(k)}, ${on.length} item${on.length === 1 ? "" : "s"}`)}" ${tint ? `style="--tint:${tint.color}"` : ""}>
+        <span class="n"><span>${parse(k).getDate()}</span>${tint && tint.badge ? `<span class="badge">${tint.badge}</span>` : note && note.note ? `<span title="Has notes">✎</span>` : ""}</span>
+        ${note && note.day_label ? `<span class="dl">${esc(note.day_label)}</span>` : ""}${spanHtml}${singles.slice(0, n).map(chip).join("")}${singles.length > n ? `<span class="more">+${singles.length - n} more</span>` : ""}
+        <span class="dots">${on.slice(0, 6).map(o => `<i style="background:${esc(colorOf(o))}"></i>`).join("")}</span></div>`;
+    }
+    return html + `</div>`;
+  }
+  const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  function weekHtml(from, occs) {
+    const days = [...Array(7)].map((_, i) => addDays(from, i)), timed = occs.filter(o => o.start_time && o.end_day === o.day);
+    const first = Math.min(8 * 60, ...timed.map(o => Math.floor(mins(o.start_time) / 60) * 60)), H = 44, y = m => (m - first) / 60 * H, tall = y(1440);
+    const head = days.map(k => `<button type="button" class="wh ${k === today ? "today" : ""} ${k === st.day ? "sel" : ""}" data-d="${k}">${DOW[parse(k).getDay()]}<b>${parse(k).getDate()}</b></button>`).join("");
+    const allDay = days.map(k => `<div class="ad" data-d="${k}">${occs.filter(o => (!o.start_time || o.end_day > o.day) && o.day <= k && o.end_day >= k).map(chip).join("")}</div>`).join("");
+    const cols = days.map(k => {
+      const l = timed.filter(o => o.day === k).sort(byTime).map(o => { const s = mins(o.start_time); let e = o.end_time ? mins(o.end_time) : s + 60; if (e <= s) e = 1440; return { o, s, e: Math.max(e, s + 30) }; });
+      const lanes = []; l.forEach(b => { let i = lanes.findIndex(e => e <= b.s); if (i < 0) i = lanes.length; lanes[i] = b.e; b.lane = i; });
+      l.forEach(b => { b.n = 1 + Math.max(...l.filter(c => c.s < b.e && c.e > b.s).map(c => c.lane)); });
+      return `<div class="col" data-d="${k}" style="height:${tall}px">${l.map(({ o, s, e, lane, n }) => `<div class="blk ${o.canceled ? "off" : ""}" data-o="${esc(keyOf(o))}" draggable="${!o.canceled}" role="button" tabindex="0" title="${esc(tip(o))}" style="--c:${esc(colorOf(o))};top:${y(s)}px;height:${Math.max(24, y(e) - y(s) - 2)}px;left:calc(${lane / n * 100}% + 2px);width:calc(${100 / n}% - 4px)"><b>${esc(o.category === "show" ? hostNames(o) || "No host" : o.title)}</b><small>${esc(tShort(o.start_time) + (o.end_time ? "–" + tShort(o.end_time) : ""))}${o.category === "show" ? `<br>${esc([o.platform_code && platName(o.platform_code), o.title].filter(Boolean).join(" · "))}` : ""}</small></div>`).join("")}</div>`;
+    }).join("");
+    const hrs = []; for (let m = first + 60; m < 1440; m += 60) hrs.push(`<span style="top:${y(m)}px">${esc(tShort(String(m / 60).padStart(2, "0") + ":00"))}</span>`);
+    const agenda = days.map(k => { const l = occs.filter(o => o.day <= k && o.end_day >= k).sort(byTime); return `<div data-d="${k}"><b>${wkDay(k)}</b>${l.length ? l.map(chip).join("") : `<div class="sub">Nothing scheduled</div>`}</div>`; }).join("");
+    return `<div class="week"><span></span>${head}<span></span>${allDay}<div class="hrs">${hrs.join("")}</div>${cols}</div><div class="agenda">${agenda}</div>`;
+  }
+  function pickDay(k) { st.day = k; if (st.mode === "month" && k.slice(0, 7) !== st.at.slice(0, 7)) return go(k); renderCal(); renderNotes(); }
+  async function go(at) { st.at = at; try { if (await loadView()) { renderCal(); renderNotes(); } } catch (err) { alertErr(err); } }
+  const calAct = (t, key) => {
+    const o = t.closest("[data-o]"); if (o) { openEvent(find(o.dataset.o)); return; }
+    const d = t.closest("[data-d]"); if (d) { pickDay(d.dataset.d); if (!key && innerWidth < 1100 && st.mode === "month") $("notes").scrollIntoView({ behavior: "smooth", block: "start" }); }
   };
-  $("cal").ondblclick = e => { const b = e.target.closest(".day"); if (b) openEvent(null, b.dataset.d); };
-  function shiftMonth(n) { const d = parse(st.month + "-01"); d.setMonth(d.getMonth() + n); st.month = ymd(d).slice(0, 7); renderCal(); }
-  $("mPrev").onclick = () => shiftMonth(-1);
-  $("mNext").onclick = () => shiftMonth(1);
-  $("mToday").onclick = () => { st.month = today.slice(0, 7); st.day = today; renderCal(); renderNotes(); };
+  $("cal").onclick = e => calAct(e.target);
+  $("cal").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); calAct(e.target, true); } };
+  $("cal").ondblclick = e => { const b = e.target.closest("[data-d]"); if (b && !e.target.closest("[data-o]")) openEvent(null, b.dataset.d); };
+  function step(n) { if (st.mode === "week") return go(addDays(st.at, 7 * n)); const d = parse(st.at.slice(0, 7) + "-01"); d.setMonth(d.getMonth() + n); return go(ymd(d)); }
+  $("mPrev").onclick = () => step(-1); $("mNext").onclick = () => step(1);
+  $("mToday").onclick = () => { st.day = today; go(today); };
+  $("segView").onclick = e => { const b = e.target.closest("button"); if (!b) return; st.mode = b.dataset.v; ls.set("exec.mode", st.mode); go(st.day); };
   $("btnAdd").onclick = () => openEvent(null, st.day || today);
 
-  // ---------- notes panel (right side) ----------
+  // drag to another day
+  let drag = null;
+  $("cal").addEventListener("dragstart", e => { const c = e.target.closest("[data-o]"); if (!c) return; drag = find(c.dataset.o); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.title); });
+  $("cal").addEventListener("dragover", e => { const d = drag && e.target.closest("[data-d]"); if (!d) return; e.preventDefault(); $("cal").querySelectorAll(".drop").forEach(x => x !== d && x.classList.remove("drop")); d.classList.add("drop"); });
+  $("cal").addEventListener("dragend", () => { drag = null; $("cal").querySelectorAll(".drop").forEach(x => x.classList.remove("drop")); });
+  $("cal").addEventListener("drop", async e => {
+    const d = e.target.closest("[data-d]"), o = drag; if (!d || !o) return; e.preventDefault(); d.classList.remove("drop");
+    const to = d.dataset.d; if (to === o.day) return;
+    const ev = D.events.find(x => x.id === o.event_id); let scope = "all";
+    if (ev.repeat !== "none") { scope = await askScope(`Move to ${wkDay(to)}?`, `${o.title} repeats. Which dates should move?`, ["one", "later"], o); if (!scope) return; }
+    const row = { ...ev, ...(scope === "later" ? {} : pickOcc(o)), start_date: to, end_date: ev.end_date ? addDays(to, daysBetween(o.day, o.end_day)) : null };
+    if (scope === "later" && ev.repeat === "weekly") row.repeat_days = [...new Set((ev.repeat_days || [parse(ev.start_date).getDay()]).map(x => x === parse(o.occ).getDay() ? parse(to).getDay() : x))].sort();
+    try { await q(sb.rpc("exec_event_save", { p_id: ev.id, p_occ: o.occ, p_scope: scope, p_row: row, p_hosts: scope === "later" ? D.evHosts[ev.id] || [] : o.hosts })); st.day = to; await reload(`Moved to ${wkDay(to)}.`); } catch (err) { alertErr(err); }
+  });
+  const pickOcc = o => ({ title: o.title, start_time: o.start_time, end_time: o.end_time, platform_code: o.platform_code, studio: o.studio, amount: o.amount, notes: o.notes });
+
+  // ---------- day panel ----------
   function renderNotes() {
-    const k = st.day;
-    const allOn = occsIn(k, k).sort((a, b) => (a.ev.start_time || "") < (b.ev.start_time || "") ? -1 : 1);
-    const on = allOn.filter(visible), hiddenN = allOn.length - on.length;
-    const shows = D.showRows.filter(r => r.show_date === k);
-    const note = D.dayNotes[k] || {};
-    const tint = dayTint(k, on);
-    const m = dayMoney(k, on);
+    const k = st.day, allOn = D.view.concat(D.near.filter(n => !D.view.some(v => keyOf(v) === keyOf(n)))).filter(o => o.day <= k && o.end_day >= k).sort(byTime);
+    const on = allOn.filter(visible), hiddenN = allOn.length - on.length, shows = D.showRows.filter(r => r.show_date === k), note = D.dayNotes[k] || {}, m = dayMoney(on);
     const rel = k === today ? "Today" : daysBetween(today, k) === 1 ? "Tomorrow" : daysBetween(today, k) === -1 ? "Yesterday" : "";
-    const ev = o => {
-      const e = o.ev, c = catOf(e.category), done = isDone(o);
-      const dir = e.money_dir || (e.category === "payout" ? "in" : e.category === "bill" ? "out" : null);
-      const when = [e.start_time ? fmtTime(e.start_time) + (e.end_time ? "–" + fmtTime(e.end_time) : "") : "All day", o.end > o.occ ? `${short(o.occ)} – ${short(o.end)} (day ${daysBetween(o.occ, k) + 1} of ${daysBetween(o.occ, o.end) + 1})` : ""].filter(Boolean).join(" · ");
-      return `<div class="ev ${done ? "done" : ""}" style="--c:${esc(colorOf(e))}">
-        <div class="h"><b>${esc(e.title)}</b>${done ? `<span class="sub">✓ ${dir === "out" ? "Paid" : "Done"}</span>` : ""}</div>
-        <div class="meta"><span class="pill" style="border-color:${esc(colorOf(e))}">${esc(c.name)}</span><span>${esc(when)}</span>${e.platform_code ? `<span>${esc(platName(e.platform_code))}</span>` : ""}${e.amount != null ? `<span class="amt ${dir || ""}">${dir === "out" ? "−" : dir === "in" ? "+" : ""}${money(num(e.amount))}</span>` : ""}${e.significant ? "<span>★ Significant</span>" : ""}${e.repeat !== "none" ? `<span>Repeats ${REPEAT[e.repeat]}${e.repeat_until ? " until " + short(e.repeat_until) : ""}</span>` : ""}${e.remind_days != null ? `<span>🔔 ${e.remind_days === 0 ? "on the day" : e.remind_days + " day" + (e.remind_days === 1 ? "" : "s") + " before"}</span>` : ""}</div>
-        ${e.notes ? `<div class="body">${esc(e.notes)}</div>` : ""}
-        <div class="who">Added by ${esc(e.created_by_name || "–")}${e.updated_by_name && e.updated_by_name !== e.created_by_name ? ` · last changed by ${esc(e.updated_by_name)}` : ""}</div>
-        <div class="acts"><button class="btn sm" type="button" data-edit="${e.id}">Edit</button><button class="btn sm" type="button" data-done="${e.id}|${o.occ}">${done ? "Undo " + (dir === "out" ? "paid" : "done") : "Mark " + (dir === "out" ? "paid" : "done")}</button></div>
-      </div>`;
-    };
-    const showHtml = shows.length ? `<div class="sect"><span class="lbl">Shows this day</span><table class="mini">${shows.map(r => `<tr><td>${esc(r.name)} <span class="tag">${esc(r.platform_name)}</span></td><td class="r">${money0(r.revenue)} sales · ${money0(r.profit)} profit</td></tr>`).join("")}</table></div>` : "";
-    const swatch = PALETTE.map(c => `<button type="button" data-dc="${c}" style="background:${c}" aria-label="Color day ${c}" aria-pressed="${note.day_color === c}"></button>`).join("") + `<button type="button" class="clear" data-dc="" aria-pressed="${!note.day_color}">Auto</button>`;
+    const ev = o => { const c = catOf(o.category), dir = dirOf(o);
+      return `<div class="ev ${o.done || o.canceled ? "done" : ""}" style="--c:${esc(colorOf(o))}">
+        <div class="h"><b ${o.canceled ? `style="text-decoration:line-through"` : ""}>${esc(o.title)}</b>${o.canceled ? `<span class="sub">Canceled</span>` : o.done ? `<span class="sub">✓ ${dir === "out" ? `Paid${o.paid_amount != null ? " " + money(num(o.paid_amount)) : ""}${o.paid_on ? " · " + short(o.paid_on) : ""}` : "Done"}</span>` : ""}</div>
+        ${o.category === "show" ? `<div class="meta">${o.hosts.length ? o.hosts.map(h => `<span><i class="hdot" style="background:${esc(hostOf(h).color)}"></i> ${esc(hostOf(h).name)}</span>`).join("") : `<span style="color:var(--warnfg)">No host yet</span>`}</div>` : ""}
+        <div class="meta"><span>${esc(o.start_time ? fmtTime(o.start_time) + (o.end_time ? "–" + fmtTime(o.end_time) : "") : o.end_day > o.day ? `${short(o.day)} – ${short(o.end_day)}` : isPay(o) ? "Due this day" : "All day")}</span>${o.platform_code ? `<span>${esc(platName(o.platform_code))}</span>` : ""}${o.studio ? `<span>${esc(o.studio)}</span>` : ""}${o.amount != null ? `<span class="amt ${dir || ""}">${dir === "out" ? "−" : dir === "in" ? "+" : ""}${money(num(o.amount))}</span>` : ""}<span>${esc(repText(D.events.find(x => x.id === o.event_id)) || (o.category === "show" || isPay(o) ? "One time" : c.name))}</span>${o.changed ? `<span class="viewnote">Changed for this date${o.day !== o.occ ? ` (was ${short(o.occ)})` : ""}</span>` : ""}</div>
+        ${o.notes ? `<div class="body">${esc(o.notes)}</div>` : ""}
+        <div class="acts" data-key="${esc(keyOf(o))}">${o.canceled ? `<button class="btn sm" type="button" data-a="restore">Put it back</button>` : `<button class="btn sm" type="button" data-a="edit">Edit</button>${o.category === "show" ? `<button class="btn sm" type="button" data-a="remove">Cancel…</button>` : `<button class="btn sm" type="button" data-a="done">${o.done ? "Undo " + (dir === "out" ? "paid" : "done") : "Mark " + (dir === "out" ? "paid" : "done")}</button>`}${o.changed ? `<button class="btn sm" type="button" data-a="restore">Undo the change</button>` : ""}`}</div>
+      </div>`; };
     $("notes").innerHTML = `
-      <div class="dayh"><div><span class="eyebrow">${rel || parse(k).toLocaleDateString("en-US", { weekday: "long" })}</span><h2>${esc(parse(k).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }))}</h2>
-        ${tint ? `<div style="margin-top:6px"><span class="ntag" style="background:${tint.color}">${note.day_color ? esc(note.day_label || "Marked day") : m.bigIn && m.bigOut ? "Big money in and out" : m.bigIn ? "Big money in" : "Big money out"}</span></div>` : ""}
-        ${m.inn || m.out ? `<div class="sub" style="margin-top:6px">${m.inn ? `<span style="color:var(--in)">+${money(m.inn)} in</span>` : ""}${m.inn && m.out ? " · " : ""}${m.out ? `<span style="color:var(--out)">−${money(m.out)} out</span>` : ""}</div>` : ""}
+      <div class="dayh"><div><span class="eyebrow">${rel || parse(k).toLocaleDateString("en-US", { weekday: "long" })}</span><h2>${esc(parse(k).toLocaleDateString("en-US", { month: "long", day: "numeric" }))}</h2>
+        ${m.inn || m.out ? `<div class="sub" style="margin-top:4px">${m.inn ? `<span style="color:var(--good)">+${money(m.inn)} in</span>` : ""}${m.inn && m.out ? " · " : ""}${m.out ? `<span style="color:var(--bad)">−${money(m.out)} out</span>` : ""}</div>` : ""}
       </div><button class="btn primary sm" type="button" id="nAdd">+ Add</button></div>
-      <div class="sect"><span class="lbl">Events · ${on.length}${hiddenN ? ` <span class="viewnote">· ${hiddenN} more hidden by the view</span>` : ""}</span>${on.length ? on.map(ev).join("") : `<div class="none">${hiddenN ? "Nothing here in this view." : "Nothing scheduled. Press + Add, or double-click a day on the calendar."}</div>`}</div>
-      ${showHtml}
-      <div class="sect"><span class="lbl">Notes for this day</span>
-        <textarea id="nNote" placeholder="Anything about this day: calls, decisions, reminders for the two of you">${esc(note.note || "")}</textarea>
-        <div class="fld"><span class="lbl">Day color &amp; label</span><div class="swatches" id="nColors">${swatch}</div><input id="nLabel" maxlength="40" placeholder="Label shown on the calendar (optional)" value="${esc(note.day_label || "")}"></div>
-        <div class="dlgfoot"><span class="savestate" id="nState">${note.updated_at ? `Saved · ${esc(note.updated_by_name || "")} ${new Date(note.updated_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</span><span class="grow"></span><button class="btn sm" type="button" id="nSave">Save notes</button></div>
-      </div>`;
+      <div class="sect">${on.length ? on.map(ev).join("") : `<div class="none">${hiddenN ? "Nothing here in this view." : "Nothing scheduled."}</div>`}${hiddenN ? `<span class="viewnote">${hiddenN} more hidden by the filter</span>` : ""}</div>
+      ${shows.length ? `<div class="sect"><span class="lbl">Shows that ran</span><table class="mini">${shows.map(r => `<tr><td>${esc(r.name)} <span class="tag">${esc(r.platform_name)}</span></td><td class="r">${money0(r.revenue)} sales · ${money0(r.profit)} profit</td></tr>`).join("")}</table></div>` : ""}
+      <details class="sect" ${note.note || note.day_label || note.day_color ? "open" : ""}><summary class="lbl" style="cursor:pointer">Day notes, color and label</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <textarea id="nNote" aria-label="Notes for this day" style="min-height:64px">${esc(note.note || "")}</textarea>
+        <div class="swatches" id="nColors">${PALETTE.map(c => `<button type="button" data-dc="${c}" style="background:${c}" aria-label="Color day ${c}" aria-pressed="${note.day_color === c}"></button>`).join("")}<button type="button" class="clear" data-dc="" aria-pressed="${!note.day_color}">Auto</button></div>
+        <input id="nLabel" maxlength="40" aria-label="Label shown on the calendar" placeholder="Label shown on the calendar" value="${esc(note.day_label || "")}">
+        <div class="dlgfoot"><span class="savestate" id="nState">${note.updated_at ? `Saved · ${esc(note.updated_by_name || "")}` : ""}</span><span class="grow"></span><button class="btn sm" type="button" id="nSave">Save notes</button></div></div></details>`;
     $("nAdd").onclick = () => openEvent(null, k);
     let pickColor = note.day_color || "";
-    $("nColors").onclick = e => { const b = e.target.closest("button"); if (!b) return; pickColor = b.dataset.dc; $("nColors").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); markDirty(); };
-    const markDirty = () => { $("nState").textContent = "Not saved yet"; };
-    $("nNote").oninput = markDirty; $("nLabel").oninput = markDirty;
+    const dirty = () => { $("nState").textContent = "Not saved yet"; };
+    $("nColors").onclick = e => { const b = e.target.closest("button"); if (!b) return; pickColor = b.dataset.dc; $("nColors").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); dirty(); };
+    $("nNote").oninput = dirty; $("nLabel").oninput = dirty;
     $("nSave").onclick = () => saveDayNote(k, $("nNote").value, pickColor, $("nLabel").value);
-    $("nNote").onblur = () => { if ($("nState").textContent === "Not saved yet") saveDayNote(k, $("nNote").value, pickColor, $("nLabel").value); };
   }
-  $("notes").addEventListener("click", async e => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.edit) { openEvent(D.events.find(x => x.id === Number(b.dataset.edit))); return; }
-    if (b.dataset.done) {
-      const [id, occ] = b.dataset.done.split("|"), key = id + "|" + occ;
-      b.disabled = true;
-      try {
-        if (D.done.has(key)) { await q(sb.from("exec_event_done").delete().eq("event_id", Number(id)).eq("occ_date", occ)); D.done.delete(key); }
-        else { await q(sb.from("exec_event_done").insert({ event_id: Number(id), occ_date: occ })); D.done.add(key); }
-        renderAll();
-      } catch (err) { b.disabled = false; alertErr(err); }
-    }
-  });
+  async function act(o, a, btn) {
+    if (!o) return;
+    if (a === "edit") return openEvent(o);
+    if (a === "remove") return removeEvent(o);
+    if (btn) btn.disabled = true;
+    try {
+      if (a === "restore") { await q(sb.rpc("exec_event_restore", { p_id: o.event_id, p_occ: o.occ })); return await reload("Put back."); }
+      if (o.done) { await q(sb.from("exec_event_done").delete().eq("event_id", o.event_id).eq("occ_date", o.occ)); return await reload(); }
+      if (dirOf(o) === "out") { if (btn) btn.disabled = false; return openPaid(o); }
+      await q(sb.from("exec_event_done").insert({ event_id: o.event_id, occ_date: o.occ })); await reload();
+    } catch (err) { if (btn) btn.disabled = false; alertErr(err); }
+  }
+  const onAct = e => { const b = e.target.closest("[data-a]"); if (b) act(find(b.closest("[data-key]").dataset.key), b.dataset.a, b); };
+  $("notes").addEventListener("click", onAct); $("payPanel").addEventListener("click", onAct);
   async function saveDayNote(day, note, color, label) {
     $("nState").textContent = "Saving…";
     try {
-      const empty = !note.trim() && !color && !label.trim();
-      if (empty) { await q(sb.from("exec_day_notes").delete().eq("day", day)); delete D.dayNotes[day]; }
-      else {
-        const row = await q(sb.from("exec_day_notes").upsert({ day, note: note.trim() || null, day_color: color || null, day_label: label.trim() || null, updated_by_name: D.me.name }).select().single());
-        D.dayNotes[day] = row;
-      }
+      if (!note.trim() && !color && !label.trim()) { await q(sb.from("exec_day_notes").delete().eq("day", day)); delete D.dayNotes[day]; }
+      else D.dayNotes[day] = await q(sb.from("exec_day_notes").upsert({ day, note: note.trim() || null, day_color: color || null, day_label: label.trim() || null, updated_by_name: D.me.name }).select().single());
       renderCal(); renderNotes();
     } catch (err) { $("nState").textContent = "Couldn't save: " + (err.message || err); }
   }
   function alertErr(err) { showMsg("Couldn't save: " + (err && err.message || err), true); scrollTo({ top: 0, behavior: "smooth" }); }
 
-  // ---------- event editor ----------
-  let editing = null, evColor = null;
-  function fillSelects() {
-    $("fCat").innerHTML = D.cats.filter(c => c.active).map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join("");
-    $("fPlat").innerHTML = `<option value="">None</option>` + D.plats.map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join("");
+  // ---------- payments ----------
+  const payOut = () => D.near.filter(o => dirOf(o) === "out" && !o.canceled);
+  function renderPays() {
+    const all = payOut(), late = all.filter(o => !o.done && o.day < today), next = all.filter(o => !o.done && o.day >= today && o.day <= addDays(today, 30)), paid = all.filter(o => o.done && o.day >= addDays(today, -30));
+    const sum = l => l.reduce((t, o) => t + num(o.done && o.paid_amount != null ? o.paid_amount : o.amount), 0);
+    const row = o => `<div class="payrow ${!o.done && o.day < today ? "late" : ""}"><div><b>${esc(o.title)}</b><div class="sub">${o.done ? `Paid ${o.paid_on ? short(o.paid_on) : ""}` : o.day < today ? `<span class="late-t">${daysBetween(o.day, today)} day${daysBetween(o.day, today) === 1 ? "" : "s"} late</span> · ${short(o.day)}` : `${wkDay(o.day)}${o.day === today ? " · today" : ""}`}</div></div><span class="amt">${o.amount == null && !(o.done && o.paid_amount != null) ? "No amount" : money(num(o.done && o.paid_amount != null ? o.paid_amount : o.amount))}</span><span data-key="${esc(keyOf(o))}">${o.done ? `<button class="btn sm" type="button" data-a="done">Undo</button>` : `<button class="btn sm" type="button" data-a="done">Mark paid</button>`}</span></div>`;
+    $("payPanel").innerHTML = `<div class="ph"><h3>Payments</h3><span class="grow"></span><button class="btn sm" type="button" id="addPay">+ Payment</button></div>
+      <div class="duo" style="margin-bottom:10px"><div><span class="sub">Due in the next 30 days</span><b>${money(sum(next))}</b></div>${late.length ? `<div><span class="sub">Late</span><b style="color:var(--bad)">${money(sum(late))}</b></div>` : ""}<div><span class="sub">Paid, last 30 days</span><b>${money(sum(paid))}</b></div></div>
+      <div class="pays">${late.concat(next).map(row).join("") || `<div class="none">No payments due in the next 30 days.</div>`}</div>
+      ${paid.length ? `<details style="margin-top:8px"><summary class="lbl" style="cursor:pointer">Paid in the last 30 days (${paid.length})</summary><div class="pays" style="margin-top:8px">${paid.reverse().map(row).join("")}</div></details>` : ""}`;
+    $("addPay").onclick = () => openEvent(null, st.day || today, "pay");
   }
-  function drawSwatches() {
-    const catC = catOf($("fCat").value).color;
-    $("fSwatches").innerHTML = `<button type="button" class="clear" data-c="" aria-pressed="${!evColor}">Type color <i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${esc(catC)};margin-left:4px"></i></button>` + PALETTE.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${evColor === c}"></button>`).join("");
-  }
-  $("fSwatches").onclick = e => { const b = e.target.closest("button"); if (!b) return; evColor = b.dataset.c || null; drawSwatches(); };
-  $("fCat").onchange = () => {
-    const c = $("fCat").value;
-    if (!editing) { if (c === "bill") $("fDir").value = "out"; else if (c === "payout") $("fDir").value = "in"; if (c === "bill" && !$("fRemind").value) $("fRemind").value = "3"; }
-    drawSwatches();
+  let paying = null;
+  function openPaid(o) { paying = o; $("pdWhat").textContent = `${o.title}, due ${wkDay(o.day)}`; $("pdOn").value = today; $("pdAmt").value = o.amount != null ? num(o.amount) : ""; $("pdErr").textContent = ""; $("dlgPaid").showModal(); }
+  $("pdNo").onclick = () => $("dlgPaid").close();
+  $("paidForm").onsubmit = async e => {
+    e.preventDefault(); $("pdYes").disabled = true;
+    try { await q(sb.from("exec_event_done").insert({ event_id: paying.event_id, occ_date: paying.occ, paid_on: $("pdOn").value, paid_amount: $("pdAmt").value === "" ? null : Number($("pdAmt").value) })); $("dlgPaid").close(); await reload("Marked paid."); }
+    catch (err) { $("pdErr").textContent = "Couldn't save: " + (err.message || err); } finally { $("pdYes").disabled = false; }
   };
-  function openEvent(ev, day) {
-    editing = ev || null; evColor = ev ? ev.color : null;
-    $("evTitle").textContent = ev ? "Edit event" : "Add event";
-    $("evErr").textContent = "";
-    $("fTitle").value = ev ? ev.title : "";
-    $("fCat").value = ev ? ev.category : (D.cats.find(c => c.code === "other") ? "other" : D.cats[0].code);
-    $("fPlat").value = ev && ev.platform_code || "";
-    $("fStart").value = ev ? ev.start_date : day;
-    $("fEnd").value = ev && ev.end_date || "";
-    $("fTime1").value = ev && ev.start_time ? ev.start_time.slice(0, 5) : "";
-    $("fTime2").value = ev && ev.end_time ? ev.end_time.slice(0, 5) : "";
-    $("fAmt").value = ev && ev.amount != null ? num(ev.amount) : "";
-    $("fDir").value = ev && ev.money_dir || "";
-    $("fRemind").value = ev && ev.remind_days != null ? String(ev.remind_days) : "";
-    $("fSig").checked = !!(ev && ev.significant);
-    $("fRepeat").value = ev ? ev.repeat : "none";
-    $("fUntil").value = ev && ev.repeat_until || "";
-    $("fNotes").value = ev && ev.notes || "";
-    $("evDelete").hidden = !ev;
-    drawSwatches();
+
+  // ---------- which dates ----------
+  const SC = { one: ["This one only", o => `Only ${wkDay(o.day)}. The rest stay as they are.`], later: ["This one and every later one", o => `From ${wkDay(o.day)} on. Earlier dates stay as they were.`], all: ["Every one, past and future", () => "Changes past dates too, including shows in pay weeks you haven't approved."],
+    cancel: ["Cancel this one only", o => `${wkDay(o.day)} stays on the calendar, crossed out. You can put it back.`], end: ["End it from here", o => `Removes ${wkDay(o.day)} and every later date. Earlier dates stay.`], del: ["Delete it completely", () => "Removes it from the calendar, past dates included."] };
+  function askScope(title, sub, opts, o) {
+    $("scT").textContent = title; $("scD").textContent = sub;
+    $("scList").innerHTML = opts.map((k, i) => `<label><input type="radio" name="sc" value="${k}" ${i ? "" : "checked"}><b>${SC[k][0]}</b><small>${esc(SC[k][1](o))}</small></label>`).join("");
+    $("dlgScope").showModal();
+    return new Promise(done => { const end = v => { $("dlgScope").onclose = null; $("dlgScope").close(); done(v); }; $("scNo").onclick = () => end(null); $("dlgScope").onclose = () => done(null); $("scYes").onclick = () => end($("scList").querySelector("input:checked").value); });
+  }
+  async function removeEvent(o) {
+    const ev = D.events.find(x => x.id === o.event_id), rep = ev.repeat !== "none";
+    const c = await askScope(`Cancel or delete?`, `${o.title}, ${wkDay(o.day)}`, rep ? ["cancel", "end", "del"] : ["cancel", "del"], o); if (!c) return false;
+    try { await q(sb.rpc("exec_event_remove", { p_id: o.event_id, p_occ: o.occ, p_scope: { cancel: "one", end: "later", del: "all" }[c] })); $("dlgEvent").close(); await reload(c === "cancel" ? "Canceled for that date." : "Removed."); return true; } catch (err) { alertErr(err); $("evErr").textContent = err.message || err; return false; }
+  }
+
+  // ---------- event editor ----------
+  let editing = null, evColor = null, kind = "show", days = new Set(), picked = new Set();
+  function repText(e) {
+    if (!e || e.repeat === "none") return "";
+    const n = e.repeat_every || 1, u = { weekly: "week", monthly: "month", yearly: "year" }[e.repeat], d = e.repeat === "weekly" ? " on " + (e.repeat_days || [parse(e.start_date).getDay()]).map(x => DOW[x]).join(", ") : "";
+    return `Every ${n > 1 ? n + " " + u + "s" : u}${d}${e.repeat_until ? " until " + short(e.repeat_until) : ""}`;
+  }
+  function fillSelects() {
+    $("fCat").innerHTML = D.cats.filter(c => c.active && !["show", "bill", "payout"].includes(c.code)).map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join("");
+    $("fPlat").innerHTML = `<option value="">Not set</option>` + D.plats.map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join("");
+  }
+  const curCat = () => kind === "show" ? "show" : kind === "pay" ? ($("fDir").value === "in" ? "payout" : "bill") : $("fCat").value;
+  function drawSwatches() { $("fSwatches").innerHTML = `<button type="button" class="clear" data-c="" aria-pressed="${!evColor}">Auto</button>` + PALETTE.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${evColor === c}"></button>`).join(""); }
+  $("fSwatches").onclick = e => { const b = e.target.closest("button"); if (!b) return; evColor = b.dataset.c || null; drawSwatches(); };
+  function drawHosts() {
+    $("fHosts").innerHTML = D.hosts.filter(h => h.active || picked.has(h.id)).map(h => `<label><input type="checkbox" value="${h.id}" ${picked.has(h.id) ? "checked" : ""}><i style="background:${esc(h.color)}"></i>${esc(h.name)}</label>`).join("") + `<button class="btn sm" type="button" id="hNew">+ New host</button>`;
+    $("hNew").onclick = () => { const b = $("hNew"); b.outerHTML = `<input id="hName" maxlength="80" placeholder="Host's name" style="width:150px;padding:6px 9px"><button class="btn sm" type="button" id="hAdd">Add</button>`; $("hName").focus(); $("hAdd").onclick = addHost; $("hName").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addHost(); } }; };
+  }
+  async function addHost() {
+    const name = $("hName").value.trim(); if (!name) return drawHosts();
+    try { const h = await q(sb.from("pay_hosts").insert({ name, color: PALETTE.filter(c => c !== catOf("show").color && !D.hosts.some(x => x.color === c))[0] || PALETTE[D.hosts.length % PALETTE.length] }).select().single()); D.hosts.push(h); picked.add(h.id); drawHosts(); } catch (err) { $("evErr").textContent = /duplicate/.test(err.message) ? "There's already a host with that name." : err.message; }
+  }
+  $("fHosts").onchange = e => { if (e.target.type !== "checkbox") return; const id = Number(e.target.value); e.target.checked ? picked.add(id) : picked.delete(id); };
+  function drawForm() {
+    $("kindSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === kind));
+    $("evForm").querySelectorAll("[data-k]").forEach(x => { x.hidden = !x.dataset.k.split(" ").includes(kind); });
+    const r = $("fRepeat").value, unit = { weekly: "week", monthly: "month", yearly: "year" }[r];
+    $("evForm").querySelectorAll("[data-rep]").forEach(x => { x.hidden = r === "none"; });
+    $("dowRow").hidden = r !== "weekly";
+    if (unit) { const v = $("fEvery").value || "1"; $("fEvery").innerHTML = [1, 2, 3, 4, 6].map(n => `<option value="${n}">${n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`}</option>`).join(""); $("fEvery").value = v; }
+    $("fDows").innerHTML = DOW.map((d, i) => `<button type="button" data-i="${i}" aria-pressed="${days.has(i)}">${d}</button>`).join("");
+    $("lStart").textContent = kind === "pay" ? "Due date" : r === "none" ? "Date" : editing ? "This date" : "First date";
+    $("fTitle").placeholder = kind === "show" ? "e.g. Morning used books (optional)" : kind === "pay" ? "e.g. Rent, Ingram invoice" : "e.g. TikTok promo";
+  }
+  $("kindSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; kind = b.dataset.v; if (!editing && kind === "pay" && !$("fRemind").value) $("fRemind").value = "3"; drawForm(); };
+  $("fRepeat").onchange = () => { if ($("fRepeat").value === "weekly" && !days.size && $("fStart").value) days.add(parse($("fStart").value).getDay()); drawForm(); };
+  $("fStart").onchange = () => { if (!$("fStart").value) return; if (days.size <= 1) { days = new Set([parse($("fStart").value).getDay()]); drawForm(); } };
+  $("fDows").onclick = e => { const b = e.target.closest("button"); if (!b) return; const i = Number(b.dataset.i); days.has(i) ? days.delete(i) : days.add(i); drawForm(); };
+  function openEvent(o, day, k) {
+    const ev = o ? D.events.find(x => x.id === o.event_id) : null;
+    if (o && !ev) return;
+    editing = o || null; evColor = ev ? ev.color : null;
+    kind = o ? (o.category === "show" ? "show" : isPay(o) ? "pay" : "other") : k || "show";
+    $("evTitle").textContent = o ? "Edit" : "Add"; $("evErr").textContent = ""; $("kindSeg").hidden = !!o;
+    $("fTitle").value = o ? o.title : ""; $("fCat").value = o && kind === "other" ? o.category : "other"; $("fPlat").value = o && o.platform_code || ""; $("fStudio").value = o && o.studio || "";
+    $("fStart").value = o ? o.day : day; $("fEnd").value = o && o.end_day > o.day ? o.end_day : "";
+    $("fTime1").value = o && o.start_time ? o.start_time.slice(0, 5) : ""; $("fTime2").value = o && o.end_time ? o.end_time.slice(0, 5) : "";
+    $("fAmt").value = o && o.amount != null ? num(o.amount) : ""; $("fDir").value = o && dirOf(o) || "out"; $("fRemind").value = o && o.remind_days != null ? String(o.remind_days) : k === "pay" ? "3" : "";
+    $("fSig").checked = !!(o && o.significant); $("fRepeat").value = ev ? ev.repeat : "none"; drawForm(); $("fEvery").value = ev ? String(ev.repeat_every || 1) : "1"; $("fUntil").value = ev && ev.repeat_until || ""; $("fNotes").value = o && o.notes || "";
+    days = new Set(ev && ev.repeat === "weekly" ? ev.repeat_days || [parse(ev.start_date).getDay()] : [parse($("fStart").value).getDay()]); picked = new Set(o ? o.hosts : []);
+    $("evDelete").hidden = !o; drawForm(); drawSwatches(); drawHosts();
     $("dlgEvent").showModal();
-    $("fTitle").focus();
   }
   $("evCancel").onclick = () => $("dlgEvent").close();
+  $("evDelete").onclick = () => removeEvent(editing);
   $("evForm").onsubmit = async e => {
     e.preventDefault();
-    const amt = $("fAmt").value === "" ? null : Number($("fAmt").value);
-    const row = {
-      title: $("fTitle").value.trim(), category: $("fCat").value, color: evColor || null,
-      platform_code: $("fPlat").value || null, start_date: $("fStart").value,
-      end_date: $("fEnd").value && $("fEnd").value !== $("fStart").value ? $("fEnd").value : null,
-      start_time: $("fTime1").value || null, end_time: $("fTime2").value || null,
-      amount: amt, money_dir: $("fDir").value || null, significant: $("fSig").checked,
-      repeat: $("fRepeat").value, repeat_until: $("fRepeat").value !== "none" && $("fUntil").value ? $("fUntil").value : null,
-      remind_days: $("fRemind").value === "" ? null : Number($("fRemind").value),
-      notes: $("fNotes").value.trim() || null, updated_by_name: D.me.name
-    };
-    if (!row.title) { $("evErr").textContent = "Give it a title."; return; }
-    if (!row.start_date) { $("evErr").textContent = "Pick a date."; return; }
-    if (row.end_date && row.end_date < row.start_date) { $("evErr").textContent = "The last day is before the first day."; return; }
-    $("evSave").disabled = true; $("evErr").textContent = "";
-    try {
-      if (editing) {
-        const saved = await q(sb.from("exec_events").update(row).eq("id", editing.id).select().single());
-        D.events = D.events.map(x => x.id === saved.id ? saved : x);
-      } else {
-        const saved = await q(sb.from("exec_events").insert(row).select().single());
-        D.events.push(saved);
+    const v = id => $(id).value || null, r = $("fRepeat").value, err = t => { $("evErr").textContent = t; };
+    const row = { title: $("fTitle").value.trim(), category: curCat(), color: kind === "other" ? evColor : null, platform_code: kind === "pay" ? null : v("fPlat"), studio: kind === "show" ? v("fStudio") : null,
+      start_date: v("fStart"), end_date: kind === "other" && v("fEnd") && v("fEnd") !== v("fStart") ? v("fEnd") : null, start_time: kind === "pay" ? null : v("fTime1"), end_time: kind === "pay" ? null : v("fTime2"),
+      amount: kind === "pay" && $("fAmt").value !== "" ? Number($("fAmt").value) : null, money_dir: kind === "pay" ? $("fDir").value : null, significant: kind !== "show" && $("fSig").checked,
+      repeat: r, repeat_every: r === "none" ? 1 : Number($("fEvery").value) || 1, repeat_days: r === "weekly" ? [...days].sort() : null, repeat_until: r === "none" ? null : v("fUntil"),
+      remind_days: kind === "show" || $("fRemind").value === "" ? null : Number($("fRemind").value), notes: $("fNotes").value.trim() || null };
+    if (!row.title && kind === "show") row.title = (row.platform_code ? platName(row.platform_code) + " " : "") + "show";
+    if (!row.title) return err("Give it a title.");
+    if (!row.start_date) return err("Pick a date.");
+    if (kind === "show" && !row.start_time) return err("Pick a start time.");
+    if (kind === "show" && !row.end_time) return err("Pick an end time.");
+    if (r === "weekly" && !days.size) return err("Pick at least one day of the week.");
+    if (row.end_date && row.end_date < row.start_date) return err("The last day is before the first day.");
+    err("");
+    const hosts = kind === "show" ? [...picked] : []; let scope = "all", ev = null;
+    if (editing) {
+      ev = D.events.find(x => x.id === editing.event_id);
+      if (ev.repeat !== "none") {
+        const o = editing, same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        const pattern = !same(row.repeat, ev.repeat) || !same(row.repeat_every, ev.repeat_every || 1) || !same(row.repeat_until, ev.repeat_until) || (r === "weekly" && !same(row.repeat_days, [...(ev.repeat_days || [parse(ev.start_date).getDay()])].sort()));
+        const seriesOnly = !same(row.category, ev.category) || !same(row.color, ev.color) || !same(row.money_dir, ev.money_dir || (kind === "pay" ? dirOf(o) : null)) || row.significant !== ev.significant || !same(row.remind_days, ev.remind_days);
+        const moved = row.start_date !== o.day, opts = [!pattern && !seriesOnly && "one", "later", !pattern && !moved && "all"].filter(Boolean);
+        scope = await askScope("Which dates should change?", `${o.title} repeats: ${repText(ev).toLowerCase()}.`, opts, o); if (!scope) return;
+        if (scope === "all") { row.start_date = ev.start_date; row.end_date = ev.end_date; }
       }
-      $("dlgEvent").close();
-      if (!visible({ ev: row })) { st.vtypes = null; st.vplat = "all"; saveView(); }   // don't let a new event vanish behind the view filter
-      st.day = row.start_date; st.month = row.start_date.slice(0, 7);
-      renderAll();
-    } catch (err) { $("evErr").textContent = "Couldn't save: " + (err.message || err); }
-    finally { $("evSave").disabled = false; }
-  };
-  $("evDelete").onclick = async () => {
-    if (!editing) return;
-    if (!confirm(`Delete "${editing.title}"${editing.repeat !== "none" ? " and every repeat of it" : ""}?`)) return;
+    }
+    $("evSave").disabled = true;
     try {
-      await q(sb.from("exec_events").delete().eq("id", editing.id));
-      D.events = D.events.filter(x => x.id !== editing.id);
-      $("dlgEvent").close(); renderAll();
-    } catch (err) { $("evErr").textContent = "Couldn't delete: " + (err.message || err); }
+      await q(sb.rpc("exec_event_save", { p_id: editing ? editing.event_id : null, p_occ: editing ? editing.occ : null, p_scope: scope, p_row: row, p_hosts: hosts }));
+      $("dlgEvent").close();
+      if (!visible({ ...row, hosts })) { st.vtype = st.vplat = st.vhost = "all"; saveView(); }   // don't let a new event vanish behind the filter
+      if (scope !== "all" || !editing) { st.day = row.start_date; st.at = row.start_date; }
+      await reload("Saved.");
+    } catch (x) { err("Couldn't save: " + (x.message || x)); }
+    finally { $("evSave").disabled = false; }
   };
 
   // ---------- alerts ----------
   function buildAlerts() {
-    const ahead = D.settings.alert_days;
-    const out = [];
-    const occs = occsIn(addDays(today, -30), addDays(today, 60));
-    for (const o of occs) {
-      const e = o.ev, done = isDone(o);
-      const dir = e.money_dir || (e.category === "payout" ? "in" : e.category === "bill" ? "out" : null);
-      const d = daysBetween(today, o.occ);
-      const amt = e.amount != null ? " " + money(num(e.amount)) : "";
-      const when = d === 0 ? "today" : d === 1 ? "tomorrow" : d > 1 ? `in ${d} days (${wkDay(o.occ)})` : `${-d} day${d === -1 ? "" : "s"} ago (${wkDay(o.occ)})`;
-      // money going out that hasn't been marked paid
-      if (dir === "out" && !done && d < 0) { out.push({ key: `late|${e.id}|${o.occ}`, sort: -100 + d, color: "var(--out)", urgent: true, t: `Not marked paid: ${e.title}${amt}`, d: `Was due ${when}.`, ev: e, occ: o.occ }); continue; }
-      if (done) continue;
-      // reminders the owner asked for
-      if (e.remind_days != null && d >= 0 && d <= e.remind_days) { out.push({ key: `rem|${e.id}|${o.occ}`, sort: d, color: colorOf(e), urgent: d <= 1, t: `${catOf(e.category).name}: ${e.title}${amt}`, d: `${dir === "out" ? "Due" : "Coming up"} ${when}.`, ev: e, occ: o.occ }); continue; }
-      // promos: starting soon or running now
-      if (e.category === "promo" && o.occ > today && d <= Math.max(ahead, 3)) { out.push({ key: `promo|${e.id}|${o.occ}`, sort: d, color: colorOf(e), t: `${e.platform_code ? platName(e.platform_code) + " promo" : "Promo"} starts ${when}: ${e.title}`, d: o.end > o.occ ? `Runs through ${wkDay(o.end)}.` : "", ev: e, occ: o.occ }); continue; }
-      if (e.category === "promo" && o.occ <= today && o.end >= today) { out.push({ key: `promoon|${e.id}|${o.occ}|${today}`, sort: 0.5, color: colorOf(e), t: `Running now: ${e.title}`, d: `${e.platform_code ? platName(e.platform_code) + " · " : ""}ends ${o.end === today ? "today" : wkDay(o.end)}.`, ev: e, occ: o.occ }); continue; }
-      // anything else marked significant, or on today's date
-      if (d === 0) out.push({ key: `today|${e.id}|${o.occ}`, sort: 0, color: colorOf(e), t: `Today: ${e.title}${amt}`, d: e.start_time ? fmtTime(e.start_time) : catOf(e.category).name, ev: e, occ: o.occ });
-      else if (e.significant && d > 0 && d <= ahead) out.push({ key: `sig|${e.id}|${o.occ}`, sort: d, color: colorOf(e), t: `${e.title}${amt}`, d: `Significant financial day ${when}.`, ev: e, occ: o.occ });
+    const ahead = D.settings.alert_days, out = [];
+    for (const o of D.near) {
+      if (o.canceled || o.day < addDays(today, -30)) { if (o.canceled || o.done || dirOf(o) !== "out") continue; }
+      const dir = dirOf(o), d = daysBetween(today, o.day), amt = o.amount != null ? " " + money(num(o.amount)) : "", id = o.event_id + "|" + o.occ;
+      const when = d === 0 ? "today" : d === 1 ? "tomorrow" : d > 1 ? `in ${d} days (${wkDay(o.day)})` : `${-d} day${d === -1 ? "" : "s"} ago (${wkDay(o.day)})`;
+      const add = x => out.push({ color: colorOf(o), o, sort: d, ...x });
+      if (o.done) continue;
+      if (dir === "out" && d < 0) add({ key: `late|${id}`, sort: -100 + d, color: "var(--out)", urgent: true, t: `Not marked paid: ${o.title}${amt}`, d: `Was due ${when}.` });
+      else if (o.category === "show") { if (d >= 0 && d <= Math.max(ahead, 2) && !o.hosts.length) add({ key: `nohost|${id}`, urgent: d <= 1, t: `No host yet: ${o.title}`, d: `${wkDay(o.day)}, ${fmtTime(o.start_time)}` }); }
+      else if (o.remind_days != null && d >= 0 && d <= o.remind_days) add({ key: `rem|${id}`, urgent: d <= 1, t: `${catOf(o.category).name}: ${o.title}${amt}`, d: `${dir === "out" ? "Due" : "Coming up"} ${when}.` });
+      else if (o.category === "promo" && d > 0 && d <= Math.max(ahead, 3)) add({ key: `promo|${id}`, t: `${o.platform_code ? platName(o.platform_code) + " promo" : "Promo"} starts ${when}: ${o.title}`, d: o.end_day > o.day ? `Runs through ${wkDay(o.end_day)}.` : "" });
+      else if (o.category === "promo" && d <= 0 && o.end_day >= today) add({ key: `promoon|${id}|${today}`, sort: 0.5, t: `Running now: ${o.title}`, d: `Ends ${o.end_day === today ? "today" : wkDay(o.end_day)}.` });
+      else if (d === 0) add({ key: `today|${id}`, t: `Today: ${o.title}${amt}`, d: o.start_time ? fmtTime(o.start_time) : catOf(o.category).name });
+      else if (o.significant && d > 0 && d <= ahead) add({ key: `sig|${id}`, t: `${o.title}${amt}`, d: `Significant financial day ${when}.` });
     }
     return out.filter(a => !D.dismissed.has(a.key)).sort((a, b) => a.sort - b.sort);
   }
   function renderAlerts() {
-    const list = buildAlerts();
+    const list = buildAlerts(), show = st.alertsAll ? list : list.slice(0, 5);
     $("bellCount").hidden = !list.length; $("bellCount").textContent = list.length;
     $("alertsSub").textContent = list.length ? `${list.length} need${list.length === 1 ? "s" : ""} a look` : "";
-    const show = st.alertsAll ? list : list.slice(0, 5);
-    $("btnAlertsAll").hidden = list.length <= 5;
-    $("btnAlertsAll").textContent = st.alertsAll ? "Show fewer" : `Show all ${list.length}`;
-    $("alerts").innerHTML = show.length ? show.map(a => `<div class="alert ${a.urgent ? "urgent" : ""}"><span class="bar" style="background:${esc(a.color)}"></span><div><div class="t">${esc(a.t)}</div>${a.d ? `<div class="d">${esc(a.d)}</div>` : ""}</div><div class="acts">${a.occ || a.day ? `<button class="btn sm" type="button" data-go="${esc(a.occ || a.day)}">Open day</button>` : ""}${a.key.startsWith("late|") ? `<button class="btn sm" type="button" data-paid="${a.ev.id}|${a.occ}">Mark paid</button>` : ""}<button class="btn sm" type="button" data-dismiss="${esc(a.key)}" aria-label="Clear this alert">Clear</button></div></div>`).join("")
-      : `<div class="none">All clear. Alerts show up here for reminders you set, bills not marked paid, promos starting, and significant financial days coming up.</div>`;
+    $("btnAlertsAll").hidden = list.length <= 5; $("btnAlertsAll").textContent = st.alertsAll ? "Show fewer" : `Show all ${list.length}`;
+    $("alerts").innerHTML = show.length ? show.map(a => `<div class="alert ${a.urgent ? "urgent" : ""}"><span class="bar" style="background:${esc(a.color)}"></span><div><div class="t">${esc(a.t)}</div>${a.d ? `<div class="d">${esc(a.d)}</div>` : ""}</div><div class="acts"><button class="btn sm" type="button" data-go="${esc(a.o.day)}">Open day</button>${a.key.startsWith("late|") ? `<button class="btn sm" type="button" data-paid="${esc(keyOf(a.o))}">Mark paid</button>` : ""}<button class="btn sm" type="button" data-dismiss="${esc(a.key)}" aria-label="Clear this alert">Clear</button></div></div>`).join("")
+      : `<div class="none">All clear. Reminders, late payments, shows without a host and promos starting soon show up here.</div>`;
   }
   $("btnAlertsAll").onclick = () => { st.alertsAll = !st.alertsAll; renderAlerts(); };
   $("btnBell").onclick = () => { $("alertsPanel").scrollIntoView({ behavior: "smooth", block: "start" }); };
   $("alerts").addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.go) { st.day = b.dataset.go; st.month = st.day.slice(0, 7); renderCal(); renderNotes(); $("notes").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (b.dataset.go) { st.day = b.dataset.go; await go(st.day); $("calPanel").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (b.dataset.paid) { openPaid(find(b.dataset.paid)); return; }
     b.disabled = true;
-    try {
-      if (b.dataset.paid) { const [id, occ] = b.dataset.paid.split("|"); await q(sb.from("exec_event_done").insert({ event_id: Number(id), occ_date: occ })); D.done.add(id + "|" + occ); }
-      if (b.dataset.dismiss) { await q(sb.from("exec_dismissed").upsert({ key: b.dataset.dismiss })); D.dismissed.add(b.dataset.dismiss); }
-      renderAll();
-    } catch (err) { b.disabled = false; alertErr(err); }
+    try { await q(sb.from("exec_dismissed").upsert({ key: b.dataset.dismiss })); D.dismissed.add(b.dataset.dismiss); renderAlerts(); } catch (err) { b.disabled = false; alertErr(err); }
   });
 
   // ---------- quick review ----------
@@ -790,37 +892,29 @@ dialog form, dialog .dlg { padding: 18px 20px 20px; display: flex; flex-directio
     finally { $("setSave").disabled = false; }
   };
 
-  // ---------- view filter: which types and which app the calendar shows ----------
+  // ---------- filters: what the calendar shows ----------
   function visible(o) {
-    if (st.vtypes && !st.vtypes.has(o.ev.category)) return false;
-    if (st.vplat !== "all" && o.ev.platform_code !== st.vplat) return false;
+    if (st.vtype === "show" && o.category !== "show") return false;
+    if (st.vtype === "pay" && !isPay(o)) return false;
+    if (st.vtype === "other" && (o.category === "show" || isPay(o))) return false;
+    if (st.vplat !== "all" && o.platform_code !== st.vplat) return false;
+    if (st.vhost === "none" ? o.category !== "show" || o.hosts.length : st.vhost !== "all" && !o.hosts.includes(Number(st.vhost))) return false;
     return true;
   }
-  function saveView() { ls.set("exec.vtypes", st.vtypes ? JSON.stringify([...st.vtypes]) : ""); ls.set("exec.vplat", st.vplat); }
+  function saveView() { ls.set("exec.vtype", st.vtype); ls.set("exec.vplat", st.vplat); ls.set("exec.vhost", st.vhost); }
   function renderViewbar() {
-    const cats = D.cats.filter(c => c.active);
-    if (st.vtypes) { st.vtypes = new Set([...st.vtypes].filter(c => cats.some(x => x.code === c))); if (!st.vtypes.size) st.vtypes = null; }
     if (st.vplat !== "all" && !D.plats.some(p => p.code === st.vplat)) st.vplat = "all";
-    const on = c => !st.vtypes || st.vtypes.has(c);
-    $("viewbar").innerHTML = `<span class="lbl">View</span><button type="button" class="vchip all" data-vt="*" aria-pressed="${!st.vtypes}">Everything</button>` +
-      cats.map(c => `<button type="button" class="vchip" data-vt="${esc(c.code)}" aria-pressed="${!!st.vtypes && on(c.code)}"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</button>`).join("") +
-      `<span class="seg" style="margin-left:4px"><button type="button" data-vp="all" aria-pressed="${st.vplat === "all"}">All apps</button>${D.plats.map(p => `<button type="button" data-vp="${esc(p.code)}" aria-pressed="${st.vplat === p.code}">${esc(p.name)}</button>`).join("")}</span>` +
-      (st.vtypes || st.vplat !== "all" ? `<span class="viewnote">Filtered view · alerts still cover everything</span>` : "");
+    if (!["all", "none"].includes(st.vhost) && !D.hosts.some(h => String(h.id) === st.vhost)) st.vhost = "all";
+    const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`;
+    $("viewbar").innerHTML = `<span class="seg">${[["all", "Everything"], ["show", "Shows"], ["pay", "Payments"], ["other", "Other"]].map(([v, t]) => `<button type="button" data-vt="${v}" aria-pressed="${st.vtype === v}">${t}</button>`).join("")}</span>
+      <select id="vHost" aria-label="Host">${opt("all", "All hosts", st.vhost)}${D.hosts.filter(h => h.active).map(h => opt(String(h.id), h.name, st.vhost)).join("")}${opt("none", "Shows with no host", st.vhost)}</select>
+      <select id="vPlat" aria-label="App">${opt("all", "All apps", st.vplat)}${D.plats.map(p => opt(p.code, p.name, st.vplat)).join("")}</select>
+      ${st.vtype !== "all" || st.vplat !== "all" || st.vhost !== "all" ? `<button class="btn sm" type="button" data-vt="clear">Clear filters</button>` : ""}`;
   }
-  $("viewbar").onclick = e => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.vp) st.vplat = b.dataset.vp;
-    else if (b.dataset.vt === "*") st.vtypes = null;
-    else if (b.dataset.vt) {
-      const c = b.dataset.vt;
-      if (!st.vtypes) st.vtypes = new Set([c]);              // from Everything: show only this type
-      else if (st.vtypes.has(c)) { st.vtypes.delete(c); if (!st.vtypes.size) st.vtypes = null; }
-      else st.vtypes.add(c);                                  // add more types to the view
-    }
-    saveView(); renderViewbar(); renderCal(); renderNotes();
-  };
+  $("viewbar").onclick = e => { const b = e.target.closest("[data-vt]"); if (!b) return; if (b.dataset.vt === "clear") st.vtype = st.vplat = st.vhost = "all"; else st.vtype = b.dataset.vt; saveView(); renderViewbar(); renderCal(); renderNotes(); };
+  $("viewbar").onchange = e => { if (e.target.id === "vHost") st.vhost = e.target.value; if (e.target.id === "vPlat") st.vplat = e.target.value; saveView(); renderViewbar(); renderCal(); renderNotes(); };
 
-  function renderAll() { renderAlerts(); renderViewbar(); renderCal(); renderNotes(); renderReview(); }
+  function renderAll() { renderAlerts(); renderViewbar(); renderCal(); renderNotes(); renderPays(); renderReview(); }
   $("btnRefresh").onclick = () => load();
   // keep "today" honest if the page stays open overnight
   setInterval(() => { if (ymd(new Date()) !== today) location.reload(); }, 60000);

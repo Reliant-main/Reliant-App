@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><script src="theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payroll</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root { --bg: #0e1915; --surface: #15231e; --surface-2: #1b2c26; --ink: #eef0ea; --ink-2: #c0c6bd; --muted: #8d978f; --line: rgba(255,255,255,.10); --accent: #7fc7a6; --accent-wash: rgba(127,199,166,.10); --gilt: #d2a54a;
+  --good: #2fbf4f; --bad: #ef6b6b; --warnbg: #3a2e12; --warnfg: #f2c35a; --badbg: #3a1d1d; --f-display: "Libre Caslon Display", Georgia, serif; --f-ui: "Figtree", system-ui, "Segoe UI", sans-serif; --f-mono: "IBM Plex Mono", ui-monospace, monospace; color-scheme: dark; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-ui); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 14px clamp(14px, 3vw, 32px) 56px; display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0; font: 400 34px/1.05 var(--f-display); } h2 { margin: 0; font: 400 24px/1.1 var(--f-display); } h3 { margin: 0; font: 600 15px var(--f-ui); }
+.eyebrow { font: 500 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--gilt); }
+.sub { color: var(--muted); font-size: 13px; }
+header.top, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } header.top { justify-content: space-between; align-items: flex-end; } .grow { flex: 1; }
+.status { font: 12px var(--f-mono); color: var(--muted); display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); } .sdot.live { background: #2fa84f; } .sdot.err { background: var(--bad); } .sdot.busy { background: var(--gilt); }
+.btn { font: 500 13px var(--f-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; } .btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #0b1a14; border-color: var(--accent); font-weight: 600; } .btn.sm { padding: 4px 9px; font-size: 12.5px; } .btn:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 3px; gap: 2px; } .seg button { font: 500 13px var(--f-ui); color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; } .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; min-width: 0; } .panel > .row:first-child { margin-bottom: 10px; }
+.msg { border-radius: 10px; padding: 12px 14px; font-size: 14px; background: var(--warnbg); color: var(--warnfg); } .msg.bad { background: var(--badbg); color: var(--bad); } .msg.good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th { text-align: right; font: 600 12px var(--f-ui); color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; } td { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; } th.l, td.l { text-align: left; } tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--line); }
+.scroll { overflow-x: auto; }
+.show { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); display: grid; grid-template-columns: minmax(210px, 1.1fr) minmax(200px, 1fr) minmax(260px, 1.5fr) auto; gap: 6px 18px; align-items: start; }
+.show.need { border-color: var(--warnfg); } .show.ex { opacity: .6; }
+.show b.nm { font-size: 15px; } .show .r { text-align: right; } .shows { display: flex; flex-direction: column; gap: 8px; } .dayh { font: 600 13px var(--f-ui); color: var(--ink-2); margin: 8px 0 0; }
+.hp { display: flex; justify-content: space-between; gap: 10px; } .hp b { font-variant-numeric: tabular-nums; }
+.flags { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; } .flag { background: var(--warnbg); color: var(--warnfg); border-radius: 7px; padding: 6px 10px; font-size: 13.5px; }
+.hdot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; } .tag { font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--ink-2); }
+input, select, textarea { font: 14px var(--f-ui); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; } input[type=color] { width: 40px; height: 36px; padding: 3px; }
+.fld { display: flex; flex-direction: column; gap: 5px; min-width: 0; } .fld label { font: 600 12px var(--f-ui); color: var(--muted); } .fld input, .fld select { width: 100%; }
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 0; width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); } dialog::backdrop { background: rgba(0,0,0,.55); } .dlg { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.err { color: var(--bad); font-size: 13px; min-height: 1em; } .check { display: flex; gap: 8px; align-items: center; } .check input { width: auto; }
+.hrow { display: grid; grid-template-columns: 1fr 92px 92px auto; gap: 8px; align-items: end; }
+.loading, .none { color: var(--muted); padding: 24px 0; text-align: center; }
+@media (max-width: 860px) { .show { grid-template-columns: 1fr; } .show .r { text-align: left; } .hrow { grid-template-columns: 1fr 1fr; } }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><span class="eyebrow">Reliant Distribution · Owners only</span><h1>Payroll</h1><div class="status"><span class="sdot" id="dot"></span><span id="statusText">Loading…</span></div></div>
+    <span class="seg" id="tabs"><button type="button" data-t="week" aria-pressed="true">Pay week</button><button type="button" data-t="past" aria-pressed="false">Past weeks</button><button type="button" data-t="hosts" aria-pressed="false">Hosts &amp; pay setup</button></span>
+  </header>
+  <div id="msg" hidden></div>
+  <div id="page"><div class="loading">Loading…</div></div>
+</div>
+<dialog id="dlg"><form class="dlg" id="dlgForm" method="dialog"></form></dialog>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = v => Number(v) || 0;
+  const money = v => (num(v) < 0 ? "−$" : "$") + Math.abs(num(v)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const day = s => parse(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const md = s => parse(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const span = (a, b) => `${md(a)} – ${md(b)}, ${b.slice(0, 4)}`;
+  const clock = t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+  const hrs = v => num(v).toFixed(2), pct = v => String(num(v));
+  const PALETTE = ["#d55181", "#d2a54a", "#3fb3b8", "#a46ee0", "#eb6834", "#2fbf4f", "#8d978f"];
+  let sb = null;
+  try { sb = window.parent && window.parent !== window && window.parent.RELIANT && window.parent.RELIANT.sb; } catch {}
+  if (!sb && window.supabase && window.RELIANT_CONFIG) sb = window.supabase.createClient(window.RELIANT_CONFIG.supabaseUrl, window.RELIANT_CONFIG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const q = async p => { const { data, error } = await p; if (error) throw error; return data; };
+  const today = ymd(new Date());
+  const S = { tab: "week", day: addDays(today, -7), w: null, hosts: [], rates: [], set: null, plats: {}, runs: [] };
+  const status = (k, t) => { $("dot").className = "sdot " + k; $("statusText").textContent = t; };
+  const msg = (t, k) => { $("msg").hidden = !t; $("msg").className = "msg " + (k || ""); $("msg").textContent = t || ""; if (t && k === "bad") scrollTo({ top: 0, behavior: "smooth" }); };
+  const hostOf = id => S.hosts.find(h => h.id === id) || { name: "?", color: "#8d978f" };
+  const plat = c => S.plats[c] || c || "";
+  const rateNow = (id, on) => S.rates.filter(r => r.host_id === id && r.starts_on <= on).sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0];
+  const rateText = r => !r ? "No pay rate yet" : r.pay_type === "hourly" ? `${money(r.hourly_rate)} an hour` : r.pay_type === "percent" ? `${pct(r.percent)}% of sales after fees` : "Not paid by show";
+
+  async function base() {
+    const [h, r, s, p, runs] = await Promise.all([q(sb.from("pay_hosts").select("*").order("name")), q(sb.from("pay_rates").select("*").order("starts_on")), q(sb.from("pay_settings").select("*").eq("id", 1).maybeSingle()), q(sb.from("platforms").select("code,name")),
+      q(sb.from("pay_runs").select("id,week_start,week_end,approved_at,approved_by,total,paid_on,totals:data->totals").is("voided_at", null).order("week_start", { ascending: false }))]);
+    S.hosts = h; S.rates = r; S.set = s; S.plats = Object.fromEntries(p.map(x => [x.code, x.name])); S.runs = runs;
+  }
+  async function loadWeek(d) { S.day = d; S.w = await q(sb.rpc("pay_week", { p_day: d })); }
+  async function refresh(note) { await Promise.all([base(), loadWeek(S.day)]); draw(); if (note) msg(note, "good"); }
+  async function start() {
+    if (!sb) { $("page").innerHTML = ""; return msg("The App couldn't load. Check the internet connection and reload.", "bad"); }
+    status("busy", "Loading…");
+    try {
+      const { data: s } = await sb.auth.getSession(); if (!s.session) { $("page").innerHTML = ""; status("err", "Not signed in"); return msg("Sign in on the App's home screen first, then open Payroll.", "bad"); }
+      const me = await q(sb.rpc("my_staff")); if (!me || me.role !== "owner") { $("page").innerHTML = ""; status("err", "Owners only"); return msg("Payroll is for owner accounts only.", "bad"); }
+      await base();
+      if (!S.hosts.length || !S.set.setup_confirmed) S.tab = "hosts";
+      await loadWeek(S.day); status("live", `Signed in as ${me.name}`); draw();
+    } catch (e) { $("page").innerHTML = ""; status("err", "Couldn't load"); msg("Couldn't load: " + (e.message || e), "bad"); }
+  }
+  function draw() { $("tabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === S.tab)); ({ week: drawWeek, past: drawPast, hosts: drawHosts })[S.tab](); }
+  $("tabs").onclick = e => { const b = e.target.closest("button"); if (!b || !S.w) return; S.tab = b.dataset.t; msg(""); draw(); };
+  const run = async (fn, note) => { try { await fn(); await refresh(note); } catch (e) { msg(e.message || String(e), "bad"); } };
+
+  // ---------- pay week ----------
+  const FLAG = {
+    running: () => "Still running, so its numbers aren't final.",
+    no_host: i => i.slot ? "The calendar has no host for this show. Pick one, or mark it as no host pay." : "No show on the calendar matches this one. Pick the host, or mark it as no host pay.",
+    no_rate: i => `${i.hosts.filter(h => !h.pay_type).map(h => h.name).join(" and ")} has no pay rate for this date. Add one in Hosts & pay setup.`,
+    open: () => "Not closed in Fulfillment yet, so cancellations may still change the sales.",
+    not_logged: () => "Only in the Ticket System. The App has no show record for it, so its sales come straight from the platform's orders.",
+    no_orders: () => "No platform orders found. The times come from Book Spotlight's sale log, which can be off.",
+    mismatch: i => `The App shows ${money(i.sales)} in sales; the platform's orders add up to ${money(i.stream_sales)}. Pay uses the App's figure.`,
+    gap: i => `${i.gap} minutes passed with no sale. Check it wasn't two separate shows or a long break.`,
+    price: i => `One order is ${money(i.top)}, which looks like a misread price.`,
+    two_slots: () => "Two shows on the calendar overlap this one with different hosts. Check who hosted.",
+    maybe_paid: () => "Part of this stream was already in an approved week. Check it isn't paid twice.",
+    long: () => "Over 9 hours from first to last sale. Check the times."
+  };
+  function drawWeek() {
+    const w = S.w, r = w.run, need = w.items.filter(i => i.must.length + i.look.length).length;
+    const nav = `<div class="row"><button class="btn" data-w="-7" type="button" aria-label="Earlier week">‹</button><h2>${span(w.week_start, w.week_end)}</h2><button class="btn" data-w="7" type="button" aria-label="Later week">›</button>
+      <span class="tag">${r ? (r.paid_on ? "Paid " + md(r.paid_on) : "Approved") : "Draft"}</span><span class="grow"></span>
+      <button class="btn" type="button" data-x="print">Print…</button>${r ? (r.paid_on ? `<button class="btn" type="button" data-x="unpaid">Clear paid date</button>` : `${r.latest ? `<button class="btn" type="button" data-x="unlock">Unlock…</button>` : ""}<button class="btn primary" type="button" data-x="paid">Mark paid…</button>`) : `<button class="btn primary" type="button" data-x="approve" ${w.hold.length ? "disabled" : ""}>Approve week</button>`}</div>`;
+    const state = r ? `<div class="msg good">Approved by ${esc(r.approved_by)} on ${new Date(r.approved_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. These numbers are locked. Later cancellations go on the next week as an adjustment.</div>` : w.hold.length ? `<div class="msg">Before you can approve: ${esc(w.hold.join(" "))}</div>` : `<div class="msg good">Everything checks out. Ready to approve.</div>`;
+    const tot = `<section class="panel"><div class="scroll"><table><thead><tr><th class="l">Host</th><th>Shows</th><th>Show hours</th><th>Show pay</th><th>Adjustments</th><th>Extras</th><th>Total pay</th></tr></thead><tbody>${w.totals.map(t => `<tr><td class="l"><i class="hdot" style="background:${esc(hostOf(t.host_id).color)}"></i> <b>${esc(t.name)}</b>${num(t.hours) > 40 ? `<div class="sub">Over 40 hours. Overtime isn't worked out here.</div>` : ""}</td><td>${t.shows}</td><td>${hrs(t.hours)}</td><td>${money(t.show_pay)}</td><td>${num(t.adjust) ? money(t.adjust) : "–"}</td><td>${num(t.extra) ? money(t.extra) : "–"}</td><td><b>${money(t.total)}</b></td></tr>`).join("") || `<tr><td colspan="7" class="none">No host pay in this week yet.</td></tr>`}</tbody><tfoot><tr><td class="l" colspan="6">Total for the week</td><td>${money(w.total)}</td></tr></tfoot></table></div></section>`;
+    let last = "";
+    const items = w.items.map(i => { const h = i.date !== last ? `<div class="dayh">${day(i.date)}${i.late ? " · from an earlier week" : ""}</div>` : ""; last = i.date; return h + showCard(i, !!r); }).join("");
+    const miss = (w.missing || []).length ? `<section class="panel"><div class="row"><h3>On the calendar, but no sales found</h3></div>${w.missing.map(m => `<div class="hp" style="padding:5px 0"><span><b>${esc(m.title)}</b> · ${day(m.day)}, ${plat(m.platform)} · ${esc(m.hosts.map(h => hostOf(h).name).join(" + ") || "no host")}</span></div>`).join("")}<p class="sub" style="margin:6px 0 0">If one ran without sales and the host should be paid, add it as an extra below. If it didn't run, cancel it on the calendar.</p></section>` : "";
+    const adj = (w.adjust || []).length ? `<section class="panel"><div class="row"><h3>Adjustments from approved weeks</h3></div>${w.adjust.map(a => `<div class="hp" style="padding:5px 0"><span><b>${esc(a.name)}</b> · ${esc(a.show)}, ${plat(a.platform)} · after-fee sales changed from ${money(a.was)} to ${money(a.now)} · ${pct(a.percent)}%</span><b>${money(a.pay)}</b></div>`).join("")}</section>` : "";
+    const ext = `<section class="panel"><div class="row"><h3>Extras and deductions</h3><span class="grow"></span>${r ? "" : `<button class="btn sm" type="button" data-x="extra">+ Add</button>`}</div>${w.extras.map(x => `<div class="hp" style="padding:5px 0"><span><b>${esc(x.name)}</b> · ${esc(x.label)}</span><span><b>${money(x.pay)}</b>${r ? "" : ` <button class="btn sm" type="button" data-xdel="${x.id}">Remove</button>`}</span></div>`).join("") || `<div class="sub">None. Use this for anything outside show pay, such as extra hours or an advance.</div>`}</section>`;
+    $("page").innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">${nav}${state}${tot}<section class="panel"><div class="row"><h3>Shows</h3><span class="sub">${w.items.length} found${need && !r ? ` · ${need} need${need === 1 ? "s" : ""} a look` : ""}</span></div><div class="shows">${items || `<div class="none">No shows found in this week.</div>`}</div><p class="sub" style="margin:10px 0 0">Show hours run from ${w.settings.before} minutes before the first platform order to ${w.settings.after} minutes after the last. Back-to-back shows don't count the same minutes twice.</p></section>${miss}${adj}${ext}</div>`;
+  }
+  function showCard(i, locked) {
+    const fl = locked ? [] : i.must.concat(i.look), soft = !locked && !i.must.length && i.look.length;
+    return `<div class="show ${fl.length ? "need" : ""} ${i.excluded ? "ex" : ""}"><div><b class="nm">${esc(i.show_id ? i.name : "Show not in the App")}</b><div class="sub">${esc([plat(i.platform), i.type && i.type[0].toUpperCase() + i.type.slice(1), i.slot && i.slot.title].filter(Boolean).join(" · "))}</div>${i.note ? `<div class="sub">${esc(i.note)}</div>` : ""}</div>
+      <div><div>${clock(i.first)} – ${clock(i.last)}</div><div class="sub">first to last ${i.look.includes("no_orders") ? "logged sale" : "order"}</div><div class="sub" style="margin-top:3px">${money(i.sales)} sales − ${money(i.fees)} fees = <b style="color:var(--ink)">${money(i.net)}</b></div></div>
+      <div>${i.excluded ? `<span class="sub">No host pay for this show</span>` : i.hosts.map(h => `<div class="hp"><span><i class="hdot" style="background:${esc(hostOf(h.host_id).color)}"></i> <b>${esc(h.name)}</b> <span class="sub">${hrs(h.hours)} h${h.hours_set != null ? " (set by hand)" : ""}${h.pay_type === "hourly" ? ` × ${money(h.rate)}` : h.pay_type === "percent" ? ` · ${pct(h.percent)}% of ${num(h.share) !== 100 ? pct(h.share) + "% of " : ""}after-fee sales` : h.pay_type === "none" ? " · not paid by show" : ""}</span></span><b>${h.pay == null ? "–" : money(h.pay)}</b></div>`).join("") || `<span class="sub">No host</span>`}</div>
+      <div class="r">${locked ? "" : `<button class="btn sm ${i.must.includes("no_host") ? "primary" : ""}" type="button" data-host="${esc(i.ref)}">${i.hosts.length || i.excluded ? "Change" : "Pick host"}</button>${soft ? ` <button class="btn sm primary" type="button" data-ok="${esc(i.ref)}">Looks right</button>` : ""}${i.ok ? `<div class="sub" style="margin-top:4px">✓ Checked by ${esc(i.ok_by || "")}</div>` : ""}`}</div>
+      ${fl.length ? `<div class="flags">${fl.map(f => `<div class="flag">${esc(FLAG[f] ? FLAG[f](i) : f)}</div>`).join("")}</div>` : ""}</div>`;
+  }
+  $("page").addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return; const w = S.w, d = b.dataset, it = r => w.items.find(i => i.ref === r);
+    if (d.w) { msg(""); b.disabled = true; return run(() => loadWeek(addDays(w.week_start, Number(d.w)))); }
+    if (d.open) { S.tab = "week"; msg(""); return run(() => loadWeek(d.open)); }
+    if (d.host) return hostDlg(it(d.host));
+    if (d.ok) { const i = it(d.ok); b.disabled = true; return run(() => q(sb.rpc("pay_show_ok", { p_ref: i.ref, p_net: i.net, p_first: i.first, p_last: i.last, p_ok: true }))); }
+    if (d.xdel) { b.disabled = true; return run(() => q(sb.from("pay_extras").delete().eq("id", Number(d.xdel)))); }
+    if (d.x === "extra") return extraDlg();
+    if (d.x === "print") return printDlg();
+    if (d.x === "approve") return form(`<h2>Approve ${span(w.week_start, w.week_end)}?</h2><p style="margin:0">${w.totals.map(t => `${esc(t.name)}: <b>${money(t.total)}</b>`).join("<br>")}</p><p style="margin:0">Total: <b>${money(w.total)}</b></p><p class="sub" style="margin:0">This locks the week. It doesn't pay anyone.</p>`, "Approve and lock", async () => { await q(sb.rpc("pay_approve", { p_week: w.week_start, p_total: w.total })); return "Approved. You can print it now."; });
+    if (d.x === "paid") return form(`<h2>Mark this week paid</h2><div class="fld"><label for="pOn">Date paid</label><input id="pOn" type="date" value="${today}" required></div><p class="sub" style="margin:0">This is only a record. It doesn't send money.</p>`, "Mark paid", async () => { await q(sb.rpc("pay_mark_paid", { p_run: w.run.id, p_on: $("pOn").value })); return "Marked paid."; });
+    if (d.x === "unpaid") return run(() => q(sb.rpc("pay_mark_paid", { p_run: w.run.id, p_on: null })), "Paid date cleared.");
+    if (d.x === "unlock") return form(`<h2>Unlock this week?</h2><p class="sub" style="margin:0">It goes back to a draft and is worked out again from today's records. The approved copy is kept on file.</p><div class="fld"><label for="uWhy">Why</label><input id="uWhy" required maxlength="200"></div>`, "Unlock", async () => { await q(sb.rpc("pay_unlock", { p_run: w.run.id, p_reason: $("uWhy").value })); return "Unlocked."; });
+  });
+
+  // ---------- dialogs ----------
+  function form(html, yes, save) {
+    $("dlgForm").innerHTML = html + `<div class="err" id="dErr" role="alert"></div><div class="row"><span class="grow"></span><button class="btn" type="button" id="dNo">Close</button><button class="btn primary" type="submit" id="dYes">${yes}</button></div>`;
+    $("dNo").onclick = () => $("dlg").close();
+    $("dlgForm").onsubmit = async e => { e.preventDefault(); $("dYes").disabled = true; $("dErr").textContent = ""; try { const note = await save(); $("dlg").close(); await refresh(note); } catch (x) { $("dErr").textContent = x.message || String(x); } finally { if ($("dYes")) $("dYes").disabled = false; } };
+    $("dlg").showModal();
+  }
+  const hostOpts = (cur, blank) => (blank ? `<option value="">${blank}</option>` : "") + S.hosts.filter(h => h.active || h.id === cur).map(h => `<option value="${h.id}" ${h.id === cur ? "selected" : ""}>${esc(h.name)}</option>`).join("");
+  function hostDlg(i) {
+    let rows = i.hosts.map(h => ({ id: h.host_id, hours: h.hours_set ?? "", share: h.share_set ?? "" })); if (!rows.length) rows = [{ id: null, hours: "", share: "" }];
+    form(`<h2>Who hosted?</h2><p class="sub" style="margin:0">${esc(i.show_id ? i.name : "Show not in the App")} · ${day(i.date)}, ${clock(i.first)} – ${clock(i.last)} · ${plat(i.platform)}</p><div id="hr" style="display:flex;flex-direction:column;gap:8px"></div><div><button class="btn sm" type="button" id="hAdd">+ Another host</button></div>
+      <p class="sub" style="margin:0">Leave hours blank to use the show's own times. Leave share blank to split the sales evenly between hosts paid a percentage.</p>
+      <label class="check"><input type="checkbox" id="hEx" ${i.excluded ? "checked" : ""}> No host pay for this show</label><div class="fld"><label for="hNote">Note (optional)</label><input id="hNote" maxlength="200" value="${esc(i.note || "")}"></div>${i.hosts_set ? `<div><button class="btn sm" type="button" id="hCal">Go back to the calendar's host</button></div>` : ""}`, "Save", async () => {
+      read(); const ex = $("hEx").checked, l = rows.filter(r => r.id);
+      if (!ex && !l.length) throw new Error("Pick a host, or tick No host pay.");
+      if (new Set(l.map(r => r.id)).size < l.length) throw new Error("The same host is listed twice.");
+      await q(sb.rpc("pay_show_save", { p_ref: i.ref, p_hosts: ex ? [] : l.map(r => ({ host_id: r.id, hours: r.hours, share: r.share })), p_excluded: ex, p_note: $("hNote").value })); });
+    const read = () => { rows = [...$("hr").children].map(x => ({ id: Number(x.querySelector("select").value) || null, hours: x.querySelector("[data-f=h]").value, share: x.querySelector("[data-f=s]").value })); };
+    const put = () => { $("hr").innerHTML = rows.map((r, n) => `<div class="hrow"><div class="fld"><label>Host</label><select aria-label="Host">${hostOpts(r.id, "Pick a host")}</select></div><div class="fld"><label>Hours</label><input data-f="h" aria-label="Hours" type="number" step="0.01" min="0" max="24" placeholder="Auto" value="${r.hours}"></div><div class="fld"><label>Share %</label><input data-f="s" aria-label="Share of sales" type="number" step="0.01" min="0" max="100" placeholder="Auto" value="${r.share}"></div><button class="btn sm" type="button" data-n="${n}">Remove</button></div>`).join(""); };
+    put(); $("hAdd").onclick = () => { read(); rows.push({ id: null, hours: "", share: "" }); put(); };
+    $("hr").onclick = e => { const b = e.target.closest("[data-n]"); if (b) { read(); rows.splice(Number(b.dataset.n), 1); put(); } };
+    if ($("hCal")) $("hCal").onclick = () => { $("dlg").close(); run(() => q(sb.rpc("pay_show_save", { p_ref: i.ref, p_hosts: null, p_excluded: false, p_note: $("hNote").value }))); };
+  }
+  function extraDlg() {
+    form(`<h2>Add an extra or deduction</h2><div class="fld"><label for="xH">Host</label><select id="xH" required>${hostOpts(null, "Pick a host")}</select></div><div class="fld"><label for="xL">What for</label><input id="xL" required maxlength="120" placeholder="e.g. 2 hours sorting books"></div><div class="fld"><label for="xA">Amount $ (use a minus sign to take money off)</label><input id="xA" type="number" step="0.01" required></div>`, "Add", async () => { if (!num($("xA").value)) throw new Error("Enter an amount."); await q(sb.from("pay_extras").insert({ week_start: S.w.week_start, host_id: Number($("xH").value), label: $("xL").value.trim(), amount: Number($("xA").value) })); });
+  }
+
+  // ---------- past weeks ----------
+  function drawPast() {
+    const y = {}; S.runs.forEach(r => r.totals.forEach(t => { const k = r.week_end.slice(0, 4); ((y[k] = y[k] || {})[t.name] = (y[k][t.name] || 0) + num(t.total)); }));
+    $("page").innerHTML = `<section class="panel"><div class="row"><h3>Approved weeks</h3></div><div class="scroll"><table><thead><tr><th class="l">Week</th><th class="l">Hosts</th><th class="l">Status</th><th>Total</th><th></th></tr></thead><tbody>${S.runs.map(r => `<tr><td class="l"><b>${span(r.week_start, r.week_end)}</b></td><td class="l">${r.totals.map(t => `${esc(t.name)} ${money(t.total)}`).join("<br>")}</td><td class="l">${r.paid_on ? "Paid " + md(r.paid_on) : "Approved, not marked paid"}</td><td>${money(r.total)}</td><td><button class="btn sm" type="button" data-open="${r.week_start}">Open</button></td></tr>`).join("") || `<tr><td colspan="5" class="none">No approved weeks yet.</td></tr>`}</tbody></table></div></section>
+      ${Object.keys(y).sort().reverse().map(k => `<section class="panel" style="margin-top:16px"><div class="row"><h3>${k} so far, by host</h3><span class="sub">by the week's last day</span></div>${Object.entries(y[k]).sort().map(([n, v]) => `<div class="hp" style="padding:4px 0"><span>${esc(n)}</span><b>${money(v)}</b></div>`).join("")}</section>`).join("")}`;
+  }
+
+  // ---------- hosts and setup ----------
+  function drawHosts() {
+    const s = S.set;
+    $("page").innerHTML = `<div style="display:flex;flex-direction:column;gap:16px"><section class="panel"><div class="row"><h3>Hosts</h3><span class="grow"></span><button class="btn primary sm" type="button" id="hNew">+ Add host</button></div><div class="scroll"><table><thead><tr><th class="l">Host</th><th class="l">Pay now</th><th class="l">Pay history</th><th></th></tr></thead><tbody>${S.hosts.map(h => `<tr style="${h.active ? "" : "opacity:.55"}"><td class="l"><i class="hdot" style="background:${esc(h.color)}"></i> <b>${esc(h.name)}</b>${h.active ? "" : " (not active)"}</td><td class="l">${esc(rateText(rateNow(h.id, today)))}</td><td class="l sub">${S.rates.filter(r => r.host_id === h.id).reverse().map(r => `From ${md(r.starts_on)}, ${r.starts_on.slice(0, 4)}: ${esc(rateText(r))} <button class="btn sm" style="padding:0 6px" type="button" data-rdel="${r.id}" aria-label="Remove this rate">×</button>`).join("<br>") || "–"}</td><td><button class="btn sm" type="button" data-rate="${h.id}">Set pay</button> <button class="btn sm" type="button" data-hed="${h.id}">Edit</button></td></tr>`).join("") || `<tr><td colspan="4" class="none">No hosts yet. Add everyone who hosts, including owners who aren't paid by the show.</td></tr>`}</tbody></table></div><p class="sub" style="margin:10px 0 0">A new rate starts on the date you give it. Earlier shows keep the old rate, and approved weeks never change.</p></section>
+      <section class="panel"><div class="row"><h3>How hours and weeks work</h3></div><form id="setF" class="row" style="align-items:end"><div class="fld"><label for="sB">Setup minutes before first sale</label><input id="sB" type="number" min="0" max="240" required value="${s.setup_confirmed ? s.setup_before : ""}"></div><div class="fld"><label for="sA">Minutes after last sale</label><input id="sA" type="number" min="0" max="240" required value="${s.setup_confirmed ? s.setup_after : ""}"></div><div class="fld"><label for="sW">Pay week starts on</label><select id="sW">${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, n) => `<option value="${n}" ${n === s.week_starts ? "selected" : ""}>${d}</option>`).join("")}</select></div><button class="btn primary" type="submit">Save</button></form></section></div>`;
+    $("hNew").onclick = () => hostEdit(null);
+    $("setF").onsubmit = e => { e.preventDefault(); run(() => q(sb.from("pay_settings").update({ setup_before: Number($("sB").value), setup_after: Number($("sA").value), week_starts: Number($("sW").value), setup_confirmed: true }).eq("id", 1).select().single()), "Saved."); };
+    $("page").querySelectorAll("[data-rate]").forEach(b => { b.onclick = () => rateDlg(Number(b.dataset.rate)); });
+    $("page").querySelectorAll("[data-hed]").forEach(b => { b.onclick = () => hostEdit(hostOf(Number(b.dataset.hed))); });
+    $("page").querySelectorAll("[data-rdel]").forEach(b => { b.onclick = () => { const r = S.rates.find(x => x.id === Number(b.dataset.rdel)); form(`<h2>Remove this rate?</h2><p style="margin:0">${esc(hostOf(r.host_id).name)}: ${esc(rateText(r))} from ${md(r.starts_on)}, ${r.starts_on.slice(0, 4)}</p><p class="sub" style="margin:0">Weeks you haven't approved will be worked out without it.</p>`, "Remove", () => q(sb.from("pay_rates").delete().eq("id", r.id))); }; });
+  }
+  const rateFields = `<div class="fld"><label for="rT">Paid by</label><select id="rT"><option value="hourly">Hourly</option><option value="percent">Percentage of sales after fees</option><option value="none">Not paid by show</option></select></div><div class="fld" id="rVw"><label for="rV" id="rL">$ an hour</label><input id="rV" type="number" step="0.01" min="0.01"></div><div class="fld"><label for="rS">Starting</label><input id="rS" type="date" required></div>`;
+  function rateWire(on) { $("rS").value = on; const f = () => { $("rVw").hidden = $("rT").value === "none"; $("rL").textContent = $("rT").value === "hourly" ? "$ an hour" : "% of sales after fees"; }; $("rT").onchange = f; f(); }
+  const rateRow = id => { const t = $("rT").value, v = Number($("rV").value); if (t !== "none" && !(v > 0)) throw new Error("Enter the rate."); if (t === "percent" && v > 100) throw new Error("A percentage can't be over 100."); return { host_id: id, starts_on: $("rS").value, pay_type: t, hourly_rate: t === "hourly" ? v : null, percent: t === "percent" ? v : null }; };
+  function rateDlg(id) { form(`<h2>Set pay for ${esc(hostOf(id).name)}</h2>${rateFields}`, "Save", async () => { await q(sb.from("pay_rates").upsert(rateRow(id), { onConflict: "host_id,starts_on" })); }); rateWire(S.rates.some(r => r.host_id === id) ? today : addDays(today, -30)); }
+  function hostEdit(h) {
+    form(`<h2>${h ? "Edit host" : "Add host"}</h2><div class="row"><div class="fld grow"><label for="eN">Name as it should print</label><input id="eN" required maxlength="80" value="${esc(h ? h.name : "")}"></div><div class="fld"><label for="eC">Color</label><input id="eC" type="color" value="${h ? h.color : PALETTE.find(c => !S.hosts.some(x => x.color === c)) || PALETTE[0]}"></div></div>${h ? `<label class="check"><input type="checkbox" id="eA" ${h.active ? "checked" : ""}> Active</label>` : rateFields}`, "Save", async () => {
+      const row = { name: $("eN").value.trim(), color: $("eC").value };
+      try { if (h) await q(sb.from("pay_hosts").update({ ...row, active: $("eA").checked }).eq("id", h.id)); else { rateRow(0); const n = await q(sb.from("pay_hosts").insert(row).select().single()); await q(sb.from("pay_rates").insert(rateRow(n.id))); } } catch (e) { throw /duplicate/.test(e.message) ? new Error("There's already a host with that name.") : e; } });
+    if (!h) rateWire(addDays(today, -30));
+  }
+
+  // ---------- printing ----------
+  function printDlg() {
+    const w = S.w;
+    form(`<h2>Print</h2>${w.run ? "" : `<div class="msg">This week isn't approved, so every page will say DRAFT.</div>`}<label class="check"><input type="checkbox" id="pI" checked> Summary for our records</label>${w.totals.map(t => `<label class="check"><input type="checkbox" data-ph="${t.host_id}" ${num(t.total) ? "checked" : ""}> ${esc(t.name)}'s copy</label>`).join("")}<p class="sub" style="margin:0">Each host's copy shows only that host's pay. Hourly hosts don't see sales figures.</p>`, "Print", async () => {
+      const ids = [...$("dlgForm").querySelectorAll("[data-ph]:checked")].map(x => Number(x.dataset.ph)); if (!ids.length && !$("pI").checked) throw new Error("Pick at least one page."); printDoc($("pI").checked, ids); });
+  }
+  function printDoc(sum, ids) {
+    const f = document.createElement("iframe"); f.id = "pf"; f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; const old = $("pf"); if (old) old.remove(); document.body.appendChild(f);
+    f.onload = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 80); f.srcdoc = printHtml(S.w, sum, ids);
+  }
+  function printHtml(w, sum, ids) {
+    const biz = esc(w.settings.business), draft = w.run ? "" : `<div class="draft">DRAFT. Not approved. Numbers may change.</div>`, wk = span(w.week_start, w.week_end);
+    const foot = `<p class="ft">${w.run ? `Approved by ${esc(w.run.approved_by)} on ${new Date(w.run.approved_at).toLocaleDateString("en-US")}${w.run.paid_on ? ` · Paid ${md(w.run.paid_on)}, ${w.run.paid_on.slice(0, 4)}` : ""}. ` : ""}Printed ${new Date().toLocaleDateString("en-US")}. Gross pay: no taxes are worked out or taken off here.</p>`;
+    const lines = id => w.items.filter(i => !i.excluded).flatMap(i => i.hosts.filter(h => h.host_id === id).map(h => ({ i, h })));
+    const nm = i => i.show_id ? i.name : i.slot ? i.slot.title : "Live show";
+    const extra = (id, cols) => w.adjust.filter(a => a.host_id === id).map(a => `<tr><td colspan="${cols}">Adjustment: ${esc(a.show)}, sales after fees changed from ${money(a.was)} to ${money(a.now)} (${pct(a.percent)}%)</td><td class="r">${money(a.pay)}</td></tr>`).concat(w.extras.filter(x => x.host_id === id).map(x => `<tr><td colspan="${cols}">${esc(x.label)}</td><td class="r">${money(x.pay)}</td></tr>`)).join("");
+    const pages = [];
+    if (sum) pages.push(`<section>${draft}<h1>${biz}</h1><h2>Host payroll summary · ${wk}</h2><table><thead><tr><th>Host</th><th class="r">Shows</th><th class="r">Hours</th><th class="r">Show pay</th><th class="r">Adjustments</th><th class="r">Extras</th><th class="r">Total pay</th></tr></thead><tbody>${w.totals.map(t => `<tr><td>${esc(t.name)}</td><td class="r">${t.shows}</td><td class="r">${hrs(t.hours)}</td><td class="r">${money(t.show_pay)}</td><td class="r">${money(t.adjust)}</td><td class="r">${money(t.extra)}</td><td class="r"><b>${money(t.total)}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="6">Total</td><td class="r">${money(w.total)}</td></tr></tfoot></table>
+      <h3>Every show</h3><table class="sm"><thead><tr><th>Date</th><th>Show</th><th>App</th><th>First–last order</th><th class="r">Sales</th><th class="r">Fees</th><th class="r">After fees</th><th>Host and pay</th></tr></thead><tbody>${w.items.map(i => `<tr><td class="nw">${day(i.date)}</td><td class="nw">${esc(nm(i))}</td><td>${esc(plat(i.platform))}</td><td class="nw">${clock(i.first)}–${clock(i.last)}</td><td class="r">${money(i.sales)}</td><td class="r">${money(i.fees)}</td><td class="r">${money(i.net)}</td><td>${i.excluded ? "No host pay" : i.hosts.map(h => `${esc(h.name)}: ${h.pay_type === "hourly" ? `${hrs(h.hours)} h × ${money(h.rate)}` : h.pay_type === "percent" ? `${pct(h.percent)}%${num(h.share) !== 100 ? ` of ${pct(h.share)}%` : ""}` : "not paid by show"}${h.pay_type === "none" ? "" : " = " + money(h.pay)}`).join("<br>") || "No host"}</td></tr>`).join("")}</tbody></table>${w.adjust.length + w.extras.length ? `<h3>Adjustments and extras</h3><table class="sm"><tbody>${w.totals.map(t => extra(t.host_id, 1).replace(/<tr><td colspan="1">/g, `<tr><td>${esc(t.name)} · `)).join("")}</tbody></table>` : ""}${foot}</section>`);
+    ids.forEach(id => {
+      const t = w.totals.find(x => x.host_id === id), l = lines(id), p = l.some(x => x.h.pay_type === "percent"), hr = l.some(x => x.h.pay_type === "hourly"), cols = 4 + (hr ? 1 : 0) + (p ? 3 : 0);
+      const yr = w.week_end.slice(0, 4), ytd = S.runs.filter(r => r.week_end.slice(0, 4) === yr && r.week_end <= w.week_end).flatMap(r => r.totals).filter(x => x.host_id === id).reduce((a, x) => a + num(x.total), 0);
+      pages.push(`<section>${draft}<h1>${biz}</h1><h2>Pay statement · ${esc(t.name)}</h2><p class="meta">Pay week ${wk}</p><table><thead><tr><th>Date</th><th>Show</th><th>App</th><th class="r">Hours</th>${hr ? `<th class="r">Rate</th>` : ""}${p ? `<th class="r">Sales</th><th class="r">After platform fees</th><th class="r">Your %</th>` : ""}<th class="r">Pay</th></tr></thead><tbody>${l.map(({ i, h }) => { const P = h.pay_type === "percent"; return `<tr><td>${day(i.date)}</td><td>${esc(nm(i))}</td><td>${esc(plat(i.platform))}</td><td class="r">${hrs(h.hours)}</td>${hr ? `<td class="r">${h.pay_type === "hourly" ? money(h.rate) : ""}</td>` : ""}${p ? `<td class="r">${P ? money(i.sales) : ""}</td><td class="r">${P ? money(i.net) : ""}</td><td class="r">${P ? pct(h.percent) + "%" + (num(h.share) !== 100 ? ` of ${pct(h.share)}%` : "") : ""}</td>` : ""}<td class="r">${money(h.pay)}</td></tr>`; }).join("")}${extra(id, cols)}</tbody><tfoot><tr><td colspan="3">Total for the week</td><td class="r">${hrs(t.hours)}</td>${cols > 4 ? `<td colspan="${cols - 4}"></td>` : ""}<td class="r">${money(t.total)}</td></tr></tfoot></table>${w.run ? `<p class="meta">${yr} total through this week: <b>${money(ytd)}</b></p>` : ""}<div class="sig"><span>Host signature</span><span>Date</span></div>${foot}</section>`);
+    });
+    return `<!doctype html><meta charset="utf-8"><title>Payroll ${w.week_start}</title><style>@page{size:letter;margin:.6in}*{box-sizing:border-box}body{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;margin:0}section{break-after:page}section:last-child{break-after:auto}h1{font-size:18pt;margin:0}h2{font-size:13pt;font-weight:600;margin:2pt 0 10pt}h3{font-size:12pt;margin:16pt 0 4pt}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:9.5pt;border-bottom:1.5px solid #000;padding:4pt 5pt;vertical-align:bottom}td{padding:4.5pt 5pt;border-bottom:.5px solid #999;vertical-align:top}tr{break-inside:avoid}.r{text-align:right;font-variant-numeric:tabular-nums}tfoot{display:table-row-group}tfoot td{font-weight:700;border-top:1.5px solid #000;border-bottom:0}.nw{white-space:nowrap}.sm{font-size:8.5pt}.sm th{font-size:8pt}.sm td,.sm th{padding:3pt 3.5pt}.meta{margin:4pt 0 10pt}.draft{border:1.5px solid #000;padding:5pt 8pt;font-weight:700;margin-bottom:10pt}.ft{font-size:9pt;color:#333;margin-top:14pt}.sig{display:flex;gap:30pt;margin-top:34pt}.sig span{flex:1;border-top:1px solid #000;padding-top:3pt;font-size:9pt}.sig span:last-child{flex:0 0 120pt}</style>${pages.join("")}`;
+  }
+  window.PAYROLL_PRINT = (sum, ids) => printHtml(S.w, sum, ids);
+  start();
+})();
+</script>
+</body>
+</html>

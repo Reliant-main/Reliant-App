@@ -331,6 +331,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     { id: "executive", label: "Executive", icon: I.exec, roles: ["owner"], kids: [
       { label: "Rico · Notes", url: "notes.html", only: "ec0a2668-49a0-4d4e-87f3-8d4b87633366" },   // Rico's own list, hidden from the other owners
       { label: "Calendar", url: "executive.html" },
+      { label: "Payroll", url: "payroll.html" },
       { label: "Alerts", url: "executive.html", scroll: "#alertsPanel" },
       { label: "Quick show review", url: "executive.html", scroll: ".review" } ] },
     { id: "buying", label: "Buying", icon: I.buy, kids: [
@@ -555,23 +556,6 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
   const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymdLocal(d); };
   const fmtTime = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
   const dShort = s => s ? parseD(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
-  // same repeat rules as Executive's calendar
-  function occursOn(ev, day) {
-    const len = ev.end_date ? Math.round((parseD(ev.end_date) - parseD(ev.start_date)) / 864e5) : 0;
-    const hit = s => s <= day && addDays(s, len) >= day;
-    if (ev.repeat === "none" || !ev.repeat) return hit(ev.start_date);
-    if (ev.repeat_until && ev.repeat_until < addDays(day, -len)) return false;
-    const base = parseD(ev.start_date);
-    for (let i = 0; i < 2000; i++) {
-      let s;
-      if (ev.repeat === "weekly") s = addDays(ev.start_date, 7 * i);
-      else if (ev.repeat === "monthly") { const y = base.getFullYear(), m = base.getMonth() + i; const last = new Date(y, m + 1, 0).getDate(); s = ymdLocal(new Date(y, m, Math.min(base.getDate(), last))); }
-      else { const y = base.getFullYear() + i, last = new Date(y, base.getMonth() + 1, 0).getDate(); s = ymdLocal(new Date(y, base.getMonth(), Math.min(base.getDate(), last))); }
-      if (s > day || (ev.repeat_until && s > ev.repeat_until)) return false;
-      if (hit(s)) return true;
-    }
-    return false;
-  }
   let homeAt = 0, homeBusy = false;
   async function loadHome(force) {
     const me = window.RELIANT.staff; if (!me) return;
@@ -582,11 +566,11 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
     homeBusy = true;
     const canOrders = ["owner", "manager", "scanner"].includes(me.role), isOwner = me.role === "owner", isRico = me.id === "ec0a2668-49a0-4d4e-87f3-8d4b87633366";
     const today = ymdLocal(now);
-    const [sh, inv, ord, evs, done, cats, todos] = await Promise.all([
+    const [sh, inv, ord, evs, hosts, cats, todos] = await Promise.all([
       sb.rpc("shows_export"), sb.rpc("inventory_export"),
       canOrders ? sb.rpc("orders_export") : Promise.resolve({}),
-      isOwner ? sb.from("exec_events").select("*") : Promise.resolve({}),
-      isOwner ? sb.from("exec_event_done").select("event_id,occ_date").eq("occ_date", today) : Promise.resolve({}),
+      isOwner ? sb.rpc("exec_calendar", { p_from: today, p_to: today }) : Promise.resolve({}),   // repeats, moved and canceled dates are worked out in the database
+      isOwner ? sb.from("pay_hosts").select("id,name") : Promise.resolve({}),
       isOwner ? sb.from("exec_categories").select("*") : Promise.resolve({}),
       isRico ? sb.from("exec_todos").select("due_date,pinned").is("done_at", null) : Promise.resolve({})
     ].map(p => Promise.resolve(p).catch(err => ({ error: err }))));
@@ -594,13 +578,13 @@ button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible
 
     // today (owners: the Executive calendar)
     if (isOwner && evs.data) {
-      const doneSet = new Set((done.data || []).map(d => d.event_id));
+      const hostName = Object.fromEntries((hosts.data || []).map(h => [h.id, h.name]));
       const catColor = Object.fromEntries((cats.data || []).map(c => [c.code, c.color]));
-      const list = evs.data.filter(e => occursOn(e, today) && !doneSet.has(e.id)).sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
+      const list = evs.data.filter(e => !e.done && !e.canceled).sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
       $("todayPane").hidden = !list.length;
       $("todaySub").textContent = list.length ? `${list.length} on the calendar` : "";
       $("today").innerHTML = list.map(e => `<div class="ev"><span class="dotc" style="background:${esc(e.color || catColor[e.category] || "#8d978f")}"></span><span class="t">${esc(e.title)}</span>
-        <span class="d">${e.start_time ? esc(fmtTime(e.start_time) + (e.end_time ? "–" + fmtTime(e.end_time) : "")) : "All day"}${e.platform_code ? " · " + esc(PLAT[e.platform_code] || e.platform_code) : ""}${e.notes ? " · " + esc(String(e.notes).split("\n")[0].slice(0, 80)) : ""}</span></div>`).join("");
+        <span class="d">${e.start_time ? esc(fmtTime(e.start_time) + (e.end_time ? "–" + fmtTime(e.end_time) : "")) : "All day"}${e.platform_code ? " · " + esc(PLAT[e.platform_code] || e.platform_code) : ""}${e.category === "show" ? " · " + esc(e.hosts.map(h => hostName[h]).filter(Boolean).join(" + ") || "no host yet") : ""}${e.notes ? " · " + esc(String(e.notes).split("\n")[0].slice(0, 80)) : ""}</span></div>`).join("");
     } else $("todayPane").hidden = true;
 
     // shows: last 30 days (same numbers as Shows), recent shows, shows not closed
