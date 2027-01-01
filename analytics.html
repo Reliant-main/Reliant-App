@@ -137,7 +137,7 @@ svg .val { fill: var(--ink); font-size: 12px; font-weight: 600; font-variant-num
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 #srcTbl tr.srcrow { cursor: pointer; } #srcTbl tr.srcrow:hover td { background: var(--accent-wash, rgba(127,199,166,.08)); }
-#srcTbl td.num, #srcTbl th.num, .srcbox td.num, .srcbox th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#srcTbl td.num, #srcTbl th.num, #supTbl td.num, #supTbl th.num, .srcbox td.num, .srcbox th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .srcdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
 .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
 .sw.dash { height: 0; width: 16px; border-top: 2px dashed var(--s1); border-radius: 0; }
@@ -385,6 +385,12 @@ tr.inr td { background: var(--accent-wash); }
           </div>
           <aside class="proj" id="proj"></aside>
         </div>
+      </section>
+
+      <section class="panel" id="supPanel" hidden>
+        <div class="ph"><h2>By supplier</h2><span class="sub" id="supSub"></span></div>
+        <div class="tbl" id="supTbl"></div>
+        <p class="how" id="supHow"></p>
       </section>
 
       <section class="panel" id="srcPanel" hidden>
@@ -1549,6 +1555,7 @@ tr.inr td { background: var(--accent-wash); }
     ]);
     renderOvEv(M, A, isUsed);
     renderSources(A, isUsed);
+    renderSuppliers(A);
     const P = A.proj && A.weeks.length >= 8 ? A.proj : null;
     $("trendSub").textContent = A.weeks.length ? `${A.weeks.length} weeks ending ${dstrY(A.lastDay)}${state.plat ? " · " + (PLAT[state.plat] || state.plat) : ""}${isUsed && state.usrc ? " · " + state.usrc : ""}` : "";
     const ts = state.tshow;
@@ -1596,13 +1603,14 @@ tr.inr td { background: var(--accent-wash); }
     $("srcSub").textContent = `${rangeLabel()}${state.plat ? " · " + (PLAT[state.plat] || state.plat) : ""}${vsTxt ? " · change " + vsTxt : ""}`;
     if (!rows.length) { $("srcTbl").innerHTML = `<p class="empty">No used sales in these dates.</p>`; $("srcChart").innerHTML = ""; $("srcLegend").innerHTML = ""; return; }
     const chg = (a, b) => { if (!vsTxt || !isFinite(a) || !isFinite(b) || !b) return ""; const d = (a - b) / Math.abs(b); return ` <small class="${d >= 0 ? "up" : "down"}">${d >= 0 ? "▲" : "▼"}${Math.abs(d * 100).toFixed(0)}%</small>`; };
-    $("srcTbl").innerHTML = `<table><thead><tr><th>Source</th><th class="num">Books</th><th class="num">Share</th><th class="num">Sales</th><th class="num">Profit</th><th class="num">Avg sale</th><th class="num">Avg profit</th><th class="num">Margin</th><th class="num">Sell-through</th><th class="num">Shows</th></tr></thead><tbody>${rows.map(r => { const c = r.cur, p = r.prev; return `<tr class="srcrow" data-src="${esc(r.n)}" tabindex="0">
+    $("srcTbl").innerHTML = `<table><thead><tr><th>Source</th><th class="num">Books</th><th class="num">Share</th><th class="num">Sales</th><th class="num">Profit</th><th class="num">Avg sale</th><th class="num">Avg cost</th><th class="num">Avg profit</th><th class="num">Margin</th><th class="num">Sell-through</th><th class="num">Shows</th></tr></thead><tbody>${rows.map(r => { const c = r.cur, p = r.prev; return `<tr class="srcrow" data-src="${esc(r.n)}" tabindex="0">
       <td><span class="srcdot" style="background:${r.color}"></span><b>${esc(r.n)}</b></td>
       <td class="num">${int(c.units)}${chg(c.units, p.units)}</td>
       <td class="num">${tot ? pct(c.units / tot, 0) : "–"}</td>
       <td class="num">${money(c.rev)}${chg(c.rev, p.rev)}</td>
       <td class="num">${c.costed ? money(c.profit) : "–"}${c.costed && p.costed ? chg(c.profit, p.profit) : ""}</td>
       <td class="num">${isFinite(c.avg) ? money(c.avg) : "–"}</td>
+      <td class="num">${isFinite(c.avgCost) ? money(c.avgCost) : "–"}</td>
       <td class="num">${isFinite(c.avgProfit) ? money(c.avgProfit) : "–"}</td>
       <td class="num">${isFinite(c.margin) ? pct(c.margin, 0) : "–"}</td>
       <td class="num">${isFinite(c.sell) ? pct(c.sell, 0) : "–"}</td>
@@ -1613,6 +1621,33 @@ tr.inr td { background: var(--accent-wash); }
     $("srcLegend").innerHTML = rows.map(r => `<span><i class="sw" style="background:${r.color}"></i>${esc(r.n)}</span>`).join("");
     const series = rows.map(r => ({ name: r.n, color: r.color, vals: seriesFor(u.sales.filter(x => srcOf(x) === r.n && pf(x)), [], bk.out, srcMet).map(v => isFinite(v.v) ? v.v : 0) }));
     lineChart2($("srcChart"), bk.out.map(b => bucketLabel(b, bk.gran)), series);
+  }
+  // New books by supplier: each sale is matched to the shipments received for that title, oldest first (analytics_suppliers)
+  const NOSUP = "No purchase record";
+  const supOf = x => x.sup || (x.srcName ? "Used books" : NOSUP);
+  function renderSuppliers(A) {
+    const box = $("supPanel"), n = models.new;
+    box.hidden = state.view !== "new" || !n || !n.sales.some(x => x.sup);
+    if (box.hidden) return;
+    const by = new Map();
+    for (const x of salesInWindow(n, A.from, A.to)) { const k = supOf(x); by.has(k) ? by.get(k).push(x) : by.set(k, [x]); }
+    const last = k => k === NOSUP || k === "Used books";
+    const rows = [...by].map(([k, s]) => ({ k, c: titleStats(s, 0), est: s.filter(x => x.supEst).length }))
+      .sort((a, b) => last(a.k) - last(b.k) || b.c.units - a.c.units);
+    const tot = rows.reduce((a, r) => a + r.c.units, 0), est = rows.reduce((a, r) => a + r.est, 0);
+    $("supSub").textContent = `${rangeLabel()}${state.plat ? " · " + (PLAT[state.plat] || state.plat) : ""}`;
+    $("supTbl").innerHTML = rows.length ? `<table><thead><tr><th>Supplier</th><th class="num">Books</th><th class="num">Share</th><th class="num">Sales</th><th class="num">Profit</th><th class="num">Avg sale</th><th class="num">Avg cost</th><th class="num">Avg profit</th><th class="num">Margin</th><th class="num">Best guess</th></tr></thead><tbody>${rows.map(({ k, c, est }) => `<tr>
+      <td><b>${esc(k)}</b></td>
+      <td class="num">${int(c.units)}</td>
+      <td class="num">${pct(c.units / tot, 0)}</td>
+      <td class="num">${money(c.rev)}</td>
+      <td class="num">${c.costed ? money(c.profit) : "–"}</td>
+      <td class="num">${money(c.avg)}</td>
+      <td class="num">${isFinite(c.avgCost) ? money(c.avgCost) : "–"}</td>
+      <td class="num">${isFinite(c.avgProfit) ? money(c.avgProfit) : "–"}</td>
+      <td class="num">${isFinite(c.margin) ? pct(c.margin, 0) : "–"}</td>
+      <td class="num">${est ? int(est) : "–"}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">No new-book sales in these dates.</p>`;
+    $("supHow").textContent = `Each sale is matched to the shipments received for that title, oldest first.${est ? ` ${int(est)} of ${int(tot)} are best guesses, because the shipments and sales don’t line up.` : ""} Cost is the title’s average cost when it sold, the same as the rest of Analytics.`;
   }
   $("srcMet").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; srcMet = b.dataset.m; store.set("sa.srcm", srcMet); render(); });
   const pickSrc = n => { state.usrc = n; store.set("sa.usrc", n); render(); window.scrollTo(0, 0); };
@@ -1855,7 +1890,7 @@ tr.inr td { background: var(--accent-wash); }
 
   // ---------- saved copy: last good data kept in this browser so Analytics opens instantly ----------
   const SNAP = (() => {
-    const DB = "reliant-analytics", ST = "snap", VER = 3; // bump VER when the saved shape changes
+    const DB = "reliant-analytics", ST = "snap", VER = 4; // bump VER when the saved shape changes
     let dbp = null;
     const openDb = () => dbp || (dbp = new Promise((res, rej) => {
       try {
@@ -1988,7 +2023,9 @@ tr.inr td { background: var(--accent-wash); }
     return sb.rpc(fn, args || {}).then(({ data, error }) => { if (error) throw error; return data; });
   }
   // Turn the compact database export into the same lists the charts already use.
-  function buildFromSupabase(meta, rows) {
+  function buildFromSupabase(meta, rows, sups) {
+    const supBy = new Map();   // sale id -> [supplier, best guess]
+    for (const [name, v] of Object.entries(sups || {})) { for (const i of v.s || []) supBy.set(i, [name, false]); for (const i of v.e || []) supBy.set(i, [name, true]); }
     const shows = meta.shows || {}, books = meta.books || {};
     const showOf = id => shows[id] || ["(no show)", NaN, "Other", "new"];
     const kindOf = id => showOf(id)[3] === "new" ? "new" : "used";
@@ -1997,7 +2034,7 @@ tr.inr td { background: var(--accent-wash); }
     for (const r of rows) {
       const [id, sid, isbn, item, price, net, cost, profit, cond, speed, src, at, bundle] = r;
       const sh = showOf(sid), bk = isbn ? books[isbn] : null;
-      const key = isbn || item || "";
+      const key = isbn || item || "", sup = supBy.get(id);
       const title = bk ? bk[0] : (item && !codeLike(item) ? item : "");
       const c = cost == null ? NaN : +cost;
       out[kindOf(sid)].sales.push({
@@ -2005,7 +2042,7 @@ tr.inr td { background: var(--accent-wash); }
         hasCost: isFinite(c) && c > 0, isbn: key,
         title: title || (key ? "ISBN " + key : "(no ISBN listed)"), untitled: !title,
         tab: sh[0], author: (bk && bk[1]) || "(no author)", gr: bk && bk[2] != null ? +bk[2] : NaN,
-        plat: sh[2] || "Other", cond: cond || "", genre: "", srcName: src || "", speed: !!speed,
+        plat: sh[2] || "Other", cond: cond || "", genre: "", srcName: src || "", sup: sup ? sup[0] : "", supEst: !!(sup && sup[1]), speed: !!speed,
         at: at == null ? NaN : +at, bundle: bundle == null ? null : bundle
       });
     }
@@ -2041,6 +2078,7 @@ tr.inr td { background: var(--accent-wash); }
     const b = $("btnRefresh"); b.disabled = true; b.textContent = "Refreshing…";
     try {
       if (!KEYS.some(k => models[k])) setStatus("busy", "Loading sales from the Reliant database…");
+      const supReq = sbRpc("analytics_suppliers").catch(() => null);   // the supplier table is hidden if this fails
       const meta = await sbRpc("analytics_meta");
       const rows = []; let after = 0;
       for (let i = 0; i < 50; i++) {
@@ -2052,7 +2090,7 @@ tr.inr td { background: var(--accent-wash); }
         if (!KEYS.some(k => models[k])) setStatus("busy", `Loading sales from the Reliant database… ${int(rows.length)}`);
       }
       const at = meta && meta.synced_at ? Date.parse(meta.synced_at) : Date.now();
-      const built = buildFromSupabase(meta || {}, rows);
+      const built = buildFromSupabase(meta || {}, rows, await supReq);
       connFailed = false;
       useModel("new", built.new, at, "Supabase");
       useModel("used", built.used, at, "Supabase");
@@ -2216,13 +2254,13 @@ tr.inr td { background: var(--accent-wash); }
     group: store.get("sa.tg") === "author" ? "author" : "title", q: "", shown: 50, open: null, metric: store.get("sa.tm") || "units" };
   const tKey = s => s.isbn || s.title.toLowerCase();
   function titleStats(sales, rejCount) {
-    let units = 0, rev = 0, net = 0, profit = 0, costed = 0, costedNet = 0, last = -Infinity;
+    let units = 0, rev = 0, net = 0, profit = 0, costed = 0, costedNet = 0, cost = 0, last = -Infinity;
     for (const s of sales) {
       units++; rev += s.price; net += s.net; last = Math.max(last, s.d);
-      if (isFinite(s.profit) && s.hasCost) { profit += s.profit; costed++; costedNet += s.net; }
+      if (isFinite(s.profit) && s.hasCost) { profit += s.profit; costed++; costedNet += s.net; cost += s.cost; }
     }
     const R = rejCount || 0;
-    return { units, rev, net, profit, costed, avg: units ? rev / units : NaN, avgProfit: costed ? profit / costed : NaN,
+    return { units, rev, net, profit, costed, avg: units ? rev / units : NaN, avgProfit: costed ? profit / costed : NaN, avgCost: costed ? cost / costed : NaN,
       margin: costedNet ? profit / costedNet : NaN, R, st: units + R ? units / (units + R) : NaN, last };
   }
   function rejInWindow(M, from, to) {
