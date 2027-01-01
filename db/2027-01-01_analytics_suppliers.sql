@@ -1,5 +1,5 @@
 -- Analytics > Overview > New: margin and average cost by supplier.
--- NOT APPLIED YET: run this before merging the supplier-margins branch. It only adds two functions; no data changes.
+-- Applied 2027-01-01. It only adds two read-only functions; no data changes.
 -- New-book sales don't record a supplier, so each sale is matched to the shipments received for that ISBN, oldest first
 -- (giveaways use up copies too). Catch-all / manual entries (supplier OTHER) mean "no purchase record".
 -- est = true when the match is a best guess: more copies sold than received, the matched shipment is dated after the
